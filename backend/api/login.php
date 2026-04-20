@@ -1,11 +1,12 @@
 <?php
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
 header("Content-Type: application/json");
+header("Access-Control-Allow-Origin: *");
+header("Access-Control-Allow-Methods: POST, OPTIONS");
+header("Access-Control-Allow-Headers: Content-Type");
 
 if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
-    exit(0);
+    http_response_code(200);
+    exit;
 }
 
 require_once __DIR__ . "/db.php";
@@ -16,51 +17,29 @@ $email = trim($data["email"] ?? "");
 $password = trim($data["password"] ?? "");
 
 if (!$email || !$password) {
-    echo json_encode([
-        "success" => false,
-        "message" => "Email and password are required."
-    ]);
+    echo json_encode(["success" => false, "message" => "Email and password are required."]);
     exit;
 }
 
 try {
-    $query = $pdo->prepare("
-        SELECT id, name, email, password
-        FROM users
-        WHERE email = :email
-    ");
+    $query = $pdo->prepare("SELECT id, name, email, password FROM users WHERE email = :email");
     $query->execute(["email" => $email]);
-
     $user = $query->fetch(PDO::FETCH_ASSOC);
 
     if (!$user) {
-        echo json_encode([
-            "success" => false,
-            "message" => "User not found."
-        ]);
+        echo json_encode(["success" => false, "message" => "User not found."]);
         exit;
     }
 
     if (!password_verify($password, $user["password"])) {
-        echo json_encode([
-            "success" => false,
-            "message" => "Invalid password."
-        ]);
+        echo json_encode(["success" => false, "message" => "Invalid password."]);
         exit;
     }
 
-    echo json_encode([
-        "success" => true,
-        "message" => "Login successful.",
-        "user" => [
-            "id" => $user["id"],
-            "name" => $user["name"],
-            "email" => $user["email"]
-        ]
-    ]);
+    unset($user["password"]);
+    echo json_encode(["success" => true, "message" => "Login successful.", "user" => $user]);
+
 } catch (PDOException $e) {
-    echo json_encode([
-        "success" => false,
-        "message" => "Server error: " . $e->getMessage()
-    ]);
+    echo json_encode(["success" => false, "message" => "Server error: " . $e->getMessage()]);
 }
+?>
