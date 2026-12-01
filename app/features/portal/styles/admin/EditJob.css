@@ -1,0 +1,73 @@
+/* ===== Botões da edição de vaga (colar no FINAL do EditJob.css) =====
+   Padrão pill dos chips da busca, usando as variáveis do cores.css */
+
+.editjob-page .editjob-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--altura-botao);
+  padding: var(--espaco-2) var(--espaco-6);
+  border: 1px solid transparent;
+  border-radius: var(--raio-pill);
+  font-family: inherit;
+  font-size: var(--fonte-sm);
+  font-weight: var(--peso-bold);
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color var(--transicao),
+    border-color var(--transicao),
+    color var(--transicao);
+}
+
+.editjob-page .editjob-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.editjob-page .editjob-btn:focus-visible {
+  outline: 3px solid var(--cor-destaque);
+  outline-offset: 2px;
+}
+
+/* Salvar: laranja cheio, como "Remoto e presencial" */
+.editjob-page .editjob-btn--save {
+  color: var(--cor-sobre-primaria);
+  background: var(--cor-primaria);
+  border-color: var(--cor-primaria);
+}
+
+.editjob-page .editjob-btn--save:hover:not(:disabled) {
+  background: var(--cor-primaria-hover);
+  border-color: var(--cor-primaria-hover);
+}
+
+/* Cancelar: contorno marrom, como "Apenas remoto" */
+.editjob-page .editjob-btn--cancel {
+  color: var(--cor-titulo);
+  background: var(--cor-superficie);
+  border-color: var(--cor-titulo);
+}
+
+.editjob-page .editjob-btn--cancel:hover:not(:disabled) {
+  background: var(--cor-selecao);
+}
+
+/* Delete: contorno vermelho */
+.editjob-page .editjob-btn--delete {
+  color: var(--cor-erro);
+  background: var(--cor-superficie);
+  border-color: var(--cor-erro);
+}
+
+.editjob-page .editjob-btn--delete:hover:not(:disabled) {
+  color: var(--cor-erro-hover);
+  background: var(--cor-erro-fundo);
+  border-color: var(--cor-erro-hover);
+}
+
+@media (max-width: 600px) {
+  .editjob-page .editjob-btn {
+    flex: 1 1 120px;
+  }
+}

@@ -1,0 +1,95 @@
+/* Identidade visual global da plataforma */
+
+:root {
+  /* Paleta principal */
+  --cor-texto: #191815;
+  --cor-titulo: #7e4220;
+  --cor-primaria: #ea7805;
+  --cor-destaque: #f1b435;
+  --cor-fundo: #fff5ea;
+
+  /* Superfícies */
+  --cor-superficie: #ffffff;
+  --cor-superficie-suave: #fffaf4;
+  --cor-texto-secundario: #756454;
+  --cor-borda: #e8d8c6;
+  --cor-borda-forte: #b4a08b;
+  --cor-selecao: #ffecd5;
+
+  /* Botões e links */
+  --cor-sobre-primaria: #191815;
+  --cor-primaria-hover: #f18b23;
+  --cor-link: #7e4220;
+  --cor-link-hover: #ea7805;
+
+  /* Estados */
+  --cor-erro: #b42318;
+  --cor-erro-hover: #8f1c13;
+  --cor-erro-fundo: #fff0ed;
+
+  --cor-sucesso: #24683c;
+  --cor-sucesso-fundo: #edf7ef;
+
+  --cor-info: #245e8a;
+  --cor-info-fundo: #eef5fc;
+
+  --cor-aviso: #76520b;
+  --cor-aviso-fundo: #fff3cc;
+
+  /* Efeitos */
+  --cor-overlay: rgb(25 24 21 / 48%);
+  --cor-foco: rgb(234 120 5 / 20%);
+  --cor-scrollbar: #c8b7a4;
+
+  --sombra-card: 0 2px 8px rgb(126 66 32 / 8%);
+  --sombra-elevada: 0 12px 32px rgb(126 66 32 / 12%);
+
+  /* Bordas */
+  --raio-pequeno: 6px;
+  --raio-campo: 10px;
+  --raio-card: 16px;
+  --raio-pill: 999px;
+
+  /* Espaçamentos */
+  --espaco-1: 4px;
+  --espaco-2: 8px;
+  --espaco-3: 12px;
+  --espaco-4: 16px;
+  --espaco-5: 24px;
+  --espaco-6: 32px;
+  --espaco-7: 48px;
+
+  /* Tipografia */
+  --fonte-familia: "Segoe UI", Roboto, Arial, Helvetica, sans-serif;
+
+  --fonte-xs: 0.75rem;
+  --fonte-sm: 0.875rem;
+  --fonte-base: 1rem;
+  --fonte-lg: 1.125rem;
+  --fonte-xl: 1.375rem;
+  --fonte-titulo: clamp(1.5rem, 2.2vw, 2rem);
+
+  --peso-normal: 400;
+  --peso-medio: 500;
+  --peso-semibold: 600;
+  --peso-bold: 700;
+  --peso-extrabold: 800;
+
+  /* Dimensões */
+  --largura-container: 1440px;
+  --altura-campo: 48px;
+  --altura-botao: 44px;
+
+  /* Comportamentos */
+  --transicao: 160ms ease;
+
+  /* Camadas */
+  --z-header: 100;
+  --z-modal: 1000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transicao: 0s;
+  }
+}

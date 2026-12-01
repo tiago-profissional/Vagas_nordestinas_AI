@@ -1,0 +1,345 @@
+import {
+  fetchGithubJobById,
+  fetchGithubJobs,
+  fetchScraperJobById,
+} from "./githubJobsApi.js";
+import { resolveJobUrl } from "@/app/lib/job-url";
+
+function waitBeforeRetry(signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException("The request was aborted.", "AbortError"));
+      return;
+    }
+
+    const timeout = setTimeout(() => {
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    }, 250);
+    const abort = () => {
+      clearTimeout(timeout);
+      signal?.removeEventListener("abort", abort);
+      reject(new DOMException("The request was aborted.", "AbortError"));
+    };
+    signal?.addEventListener("abort", abort, { once: true });
+  });
+}
+
+async function fetchDatabaseJobs(options = {}) {
+  let response;
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      response = await fetch("/portal/api/database-jobs?limit=100", {
+        headers: { Accept: "application/json" },
+        signal: options.signal,
+        cache: "no-store",
+      });
+    } catch (error) {
+      if (options.signal?.aborted || attempt === 2 || !(error instanceof TypeError)) {
+        throw error;
+      }
+      await waitBeforeRetry(options.signal);
+      continue;
+    }
+
+    if (
+      attempt < 2 &&
+      (response.status === 429 || response.status >= 500)
+    ) {
+      await waitBeforeRetry(options.signal);
+      continue;
+    }
+    break;
+  }
+  const data = await response.json().catch(() => null);
+
+  if (data?.configured === false) return null;
+  if (!response.ok) {
+    throw new Error(data?.error || "Não foi possível consultar as vagas no banco.");
+  }
+  if (!Array.isArray(data?.jobs)) {
+    throw new Error("O banco de dados retornou uma lista de vagas inválida.");
+  }
+  return data.jobs.map(withResolvedJobUrl);
+}
+
+async function fetchDatabaseJobById(id, options = {}) {
+  const params = new URLSearchParams({ id });
+  const response = await fetch(`/portal/api/database-jobs?${params}`, {
+    headers: { Accept: "application/json" },
+    signal: options.signal,
+  });
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(data?.error || "Não foi possível consultar a vaga no banco.");
+  }
+  if (!Array.isArray(data?.jobs) || !data.jobs[0]) {
+    throw new Error("Vaga não encontrada.");
+  }
+  return withResolvedJobUrl(data.jobs[0]);
+}
+
+async function myJobsRequest(path = "", options = {}) {
+  const { method = "GET", body, signal } = options;
+  const response = await fetch(`/api/my-jobs${path}`, {
+    method,
+    headers: {
+      Accept: "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal,
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const error = new Error(
+      data?.message || "Não foi possível carregar suas vagas.",
+    );
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+async function applicationsRequest(path = "", options = {}) {
+  const { method = "GET", body, signal } = options;
+  const response = await fetch(`/api/applications${path}`, {
+    method,
+    headers: {
+      Accept: "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal,
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const error = new Error(
+      data?.message || "Não foi possível concluir a operação de candidatura.",
+    );
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+function getApplicationSource(job) {
+  const id = String(job?.id ?? "");
+  if (id.startsWith("employer-")) return "employer";
+  if (id.startsWith("github-") || job?.source === "GitHub") return "github";
+  if (id.startsWith("scraper-") || job?.source === "Job scraper") return "scraper";
+  if (id.startsWith("mysql-")) return "mysql";
+  return job?.externalSource ? "external" : "other";
+}
+
+function getApplicationUrl(job) {
+  return resolveJobUrl(job) || null;
+}
+
+function withResolvedJobUrl(job) {
+  const url = resolveJobUrl(job);
+  return { ...job, url, apply_url: url };
+}
+
+function getApplicationLocation(job) {
+  const city = String(job?.city || "").trim();
+  const state = String(job?.state || "").trim();
+  return (
+    String(job?.location || "").trim() ||
+    (city && state ? `${city}, ${state}` : city || state) ||
+    String(job?.work_mode || job?.work_model || job?.modality || "").trim() ||
+    "Local não informada"
+  );
+}
+
+export async function getMyJobById(id, options = {}) {
+  const data = await myJobsRequest(
+    `/${encodeURIComponent(String(id))}`,
+    options,
+  );
+  if (!data?.job) throw new Error("Vaga não encontrada.");
+  return withResolvedJobUrl(data.job);
+}
+
+function toPortalJob(job, provider) {
+  if (!job || typeof job !== "object" || job.id === null || job.id === undefined) {
+    throw new Error("A fonte alternativa retornou uma vaga inválida.");
+  }
+
+  const isScraper = provider === "job-scraper";
+  const workModel = job.work_mode || job.workModel || job.work_model || job.modality || "";
+  const normalizedWorkModel = String(workModel).toLowerCase();
+  const workMode =
+    normalizedWorkModel === "remoto" || normalizedWorkModel === "remote"
+      ? "Remoto"
+      : normalizedWorkModel === "híbrido" ||
+          normalizedWorkModel === "hibrido" ||
+          normalizedWorkModel === "hybrid"
+        ? "Híbrido"
+        : normalizedWorkModel === "presencial" ||
+            normalizedWorkModel === "onsite" ||
+            normalizedWorkModel === "on-site"
+          ? "Presencial"
+          : "Não informado";
+  const externalUrl = resolveJobUrl(job);
+  const city = String(job.city || "").trim();
+  const state = String(job.state || "").trim();
+  const location =
+    job.location ||
+    (city && state ? `${city}, ${state}` : city || state) ||
+    (workMode === "Não informado" ? "Local não informado" : workMode);
+
+  return {
+    ...job,
+    id: `${isScraper ? "scraper" : "github"}-${job.id}`,
+    company: job.company || job.postedBy || job.posted_by || "Empresa não informada",
+    source: isScraper ? job.source || "Job scraper" : "GitHub",
+    externalSource: true,
+    work_mode: workMode,
+    employment_type:
+      job.employment_type || job.contractType || job.type || "Não informado",
+    location,
+    url: externalUrl,
+    apply_url: externalUrl,
+    posted_at: job.published_at || job.posted_at || job.postedAt || job.created_at,
+  };
+}
+
+export async function fetchJobs(options = {}) {
+  let databaseState = "indisponível";
+  try {
+    const databaseJobs = await fetchDatabaseJobs(options);
+    if (databaseJobs?.length) return databaseJobs;
+    databaseState = databaseJobs === null ? "não configurado" : "sem vagas";
+  } catch (databaseError) {
+    if (options.signal?.aborted) throw databaseError;
+  }
+
+  try {
+    const { jobs, provider } = await fetchGithubJobs({
+      page: 1,
+      limit: 100,
+      signal: options.signal,
+    });
+    return jobs.map((job) => toPortalJob(job, provider));
+  } catch (fallbackError) {
+    const detail =
+      fallbackError instanceof Error
+        ? fallbackError.message
+        : "fonte alternativa indisponível";
+    throw new Error(
+      `Não foi possível carregar vagas. Banco ${databaseState}; fonte pública: ${detail}`,
+    );
+  }
+}
+
+export async function getJobById(id, options = {}) {
+  const jobId = String(id);
+  if (jobId.startsWith("employer-")) {
+    return getMyJobById(jobId, options);
+  }
+  if (jobId.startsWith("mysql-")) {
+    return fetchDatabaseJobById(jobId.slice("mysql-".length), options);
+  }
+  if (jobId.startsWith("scraper-")) {
+    const job = await fetchScraperJobById(
+      jobId.slice("scraper-".length),
+      options,
+    );
+    return toPortalJob(job, "job-scraper");
+  }
+  if (jobId.startsWith("github-")) {
+    const job = await fetchGithubJobById(jobId.slice("github-".length), options);
+    return toPortalJob(job, "github");
+  }
+
+  return toPortalJob(await fetchGithubJobById(jobId, options), "github");
+}
+
+export async function createJobApi(jobData) {
+  const result = await myJobsRequest("", {
+    method: "POST",
+    body: jobData,
+  });
+  if (!result?.job) throw new Error("A API não retornou a vaga criada.");
+  return result.job;
+}
+
+export async function updateJobApi(id, jobData) {
+  const result = await myJobsRequest(`/${encodeURIComponent(String(id))}`, {
+    method: "PUT",
+    body: jobData,
+  });
+  if (!result?.job) throw new Error("A API não retornou a vaga atualizada.");
+  return result.job;
+}
+
+export async function deleteJobApi(id) {
+  return myJobsRequest(`/${encodeURIComponent(String(id))}`, {
+    method: "DELETE",
+  });
+}
+
+export async function getJobs() { return fetchJobs(); }
+export async function deleteJob(id) { return deleteJobApi(id); }
+export async function getJobsByUser(options = {}) {
+  const result = await myJobsRequest("", options);
+  if (!Array.isArray(result?.jobs)) {
+    throw new Error("A API retornou uma lista de vagas inválida.");
+  }
+  const jobs = result.jobs;
+  return { ok: true, data: jobs };
+}
+
+export async function fetchMyApplicationsApi() {
+  const data = await applicationsRequest();
+  if (!Array.isArray(data?.applications)) {
+    throw new Error("A API retornou uma lista de candidaturas inválida.");
+  }
+  return data.applications;
+}
+
+export async function applyToJobApi(job) {
+  if (!job || job.id === undefined || job.id === null) {
+    throw new Error("Vaga inválida para registrar a candidatura.");
+  }
+  const data = await applicationsRequest("", {
+    method: "POST",
+    body: {
+      job_id: String(job.id),
+      job_source: getApplicationSource(job),
+      job_title: String(job.title || "Vaga sem título"),
+      company: String(job.company || job.posted_by || job.postedBy || "Empresa não informada"),
+      location: getApplicationLocation(job),
+      apply_url: getApplicationUrl(job),
+    },
+  });
+  if (!data?.application) {
+    throw new Error("A API não retornou os dados da candidatura.");
+  }
+  return data.application;
+}
+
+export async function updateApplicationStatusApi(id, status) {
+  const data = await applicationsRequest(`/${encodeURIComponent(String(id))}`, {
+    method: "PATCH",
+    body: { status },
+  });
+  if (!data?.application) {
+    throw new Error("A API não retornou os dados da candidatura atualizada.");
+  }
+  return data.application;
+}
+
+export async function deleteApplicationApi(id) {
+  return applicationsRequest(`/${encodeURIComponent(String(id))}`, {
+    method: "DELETE",
+  });
+}

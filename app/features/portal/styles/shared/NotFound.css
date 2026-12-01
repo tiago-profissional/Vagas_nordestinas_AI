@@ -1,0 +1,54 @@
+.notfound-page {
+  min-height: calc(100vh - 96px);
+  padding: var(--espaco-7) var(--espaco-4);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--cor-fundo);
+}
+
+.notfound-box {
+  width: 100%;
+  max-width: 680px;
+  text-align: center;
+}
+
+.notfound-code {
+  color: var(--cor-titulo);
+  font-size: clamp(4rem, 12vw, 7rem);
+  line-height: 1;
+  font-weight: 800;
+  margin-bottom: var(--espaco-5);
+}
+
+.notfound-title {
+  color: var(--cor-texto);
+  font-size: var(--fonte-titulo);
+  margin-bottom: var(--espaco-4);
+}
+
+.notfound-text {
+  color: var(--cor-texto-secundario);
+  font-size: var(--fonte-lg);
+  margin-bottom: var(--espaco-5);
+}
+
+.notfound-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: var(--altura-campo);
+  max-width: 100%;
+  padding: var(--espaco-3) var(--espaco-5);
+  background: var(--cor-primaria);
+  color: var(--cor-sobre-primaria);
+  border: 0;
+  border-radius: var(--raio-pill);
+  text-decoration: none;
+  font-size: var(--fonte-base);
+  font-weight: 700;
+}
+
+.notfound-button:hover {
+  background: var(--cor-primaria-hover);
+}

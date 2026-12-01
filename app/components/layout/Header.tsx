@@ -1,22 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 
-import "@/app/css/header.css";
-import { PORTAL_URL } from "@/app/lib/portal";
+import "@/app/features/portal/styles/shared/Header.css";
+import { useCurrentUser } from "@/app/features/portal/shared/hooks/useCurrentUser.js";
+import { resolveAvatarUrl } from "@/app/features/portal/services/profile/avatarUrl.js";
+import { logoutFromNext } from "@/app/features/portal/services/auth/authApi.js";
 
-const SITE_URL = PORTAL_URL;
-
-// Mesmo backend e mesmo banco de dados do site principal.
-const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"
-).replace(/\/$/, "");
-
-// Cookie criado pelo login do site principal (veja useCurrentUser.js).
-const SESSION_COOKIE = "vn_token";
+type PortalUser = {
+  name?: string;
+  email?: string;
+  role?: string;
+  avatar_url?: string | null;
+};
 
 type HeaderProps = {
   userName?: string;
@@ -24,51 +24,37 @@ type HeaderProps = {
   onMenuClick?: () => void;
 };
 
-type AccountProfile = {
-  name: string;
-  email: string;
-  avatarUrl: string | null;
-};
-
-function readSessionToken(): string | null {
-  const entry = document.cookie
-    .split("; ")
-    .find((item) => item.startsWith(`${SESSION_COOKIE}=`));
-
-  if (!entry) return null;
-
-  const value = entry.slice(SESSION_COOKIE.length + 1);
-
-  try {
-    return decodeURIComponent(value) || null;
-  } catch {
-    return null;
-  }
-}
-
-function clearSessionToken() {
-  const cookie = `${SESSION_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
-  document.cookie = cookie;
-
-  if (process.env.NODE_ENV === "production") {
-    document.cookie = `${cookie}; Domain=.vagasnordestinas.com`;
-  }
-}
-
-function toAbsoluteUrl(url: string | null | undefined): string | null {
-  if (!url) return null;
-  if (/^(https?:|blob:|data:)/i.test(url)) return url;
-
-  return `${API_URL}${url.startsWith("/") ? "" : "/"}${url}`;
-}
-
-function getInitials(name: string): string {
+function getInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-
   if (parts.length === 0) return "?";
   if (parts.length === 1) return parts[0][0].toUpperCase();
-
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function UserAvatar({
+  name,
+  avatarUrl,
+}: {
+  name: string;
+  avatarUrl: string;
+}) {
+  const [failedUrl, setFailedUrl] = useState("");
+
+  return (
+    <span className="vne-header__avatar" aria-hidden="true">
+      {avatarUrl && failedUrl !== avatarUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={avatarUrl}
+          src={avatarUrl}
+          alt=""
+          onError={() => setFailedUrl(avatarUrl)}
+        />
+      ) : (
+        getInitials(name)
+      )}
+    </span>
+  );
 }
 
 export default function Header({
@@ -76,115 +62,80 @@ export default function Header({
   userPhoto,
   onMenuClick,
 }: HeaderProps) {
+  const pathname = usePathname() ?? "/";
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [profile, setProfile] = useState<AccountProfile | null>(null);
-  const [photoFailed, setPhotoFailed] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
+  const user = useCurrentUser() as PortalUser | null;
+  const displayName = user?.name || userName || "Minha conta";
+  const firstName = displayName.split(/\s+/)[0];
+  const avatarUrl = resolveAvatarUrl(user?.avatar_url || userPhoto || "");
+  const isRecruiter = user?.role === "recruiter" || user?.role === "admin";
+  const isAdmin = user?.role === "admin";
+  const supportPath = isAdmin ? "/portal/tickets" : "/portal/relatar-problema";
+  const homeActive =
+    pathname === "/portal" ||
+    pathname === "/portal/" ||
+    pathname === "/portal/jobs" ||
+    pathname.startsWith("/portal/jobs/");
+  const dashboardActive =
+    pathname === "/portal/dashboard" ||
+    pathname.startsWith("/portal/create-job") ||
+    pathname.startsWith("/portal/edit-job");
+  const aiResumeActive =
+    pathname === "/dashboard" || pathname.startsWith("/dashboard/");
 
-  const pathname = usePathname() ?? "";
-  const aiResumeActive = pathname.startsWith("/dashboard");
+  function closeMenus() {
+    setMenuOpen(false);
+    setAccountOpen(false);
+  }
 
-  // Busca nome, e-mail e foto da conta logada, direto do banco de dados.
-  const loadProfile = useCallback(async () => {
-    const token = readSessionToken();
-
-    if (!token) {
-      setProfile(null);
-      return;
-    }
-
+  async function handleLogout() {
     try {
-      const response = await fetch(`${API_URL}/api/users/profile`, {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: "no-store",
-      });
-
-      if (response.status === 401) {
-        clearSessionToken();
-        setProfile(null);
-        return;
-      }
-
-      if (!response.ok) return;
-
-      const json = await response.json();
-      const personal = json?.data?.personal_data;
-
-      if (!personal) return;
-
-      setProfile({
-        name: personal.name || "",
-        email: personal.email || "",
-        avatarUrl: toAbsoluteUrl(personal.avatar_url),
-      });
-      setPhotoFailed(false);
+      await logoutFromNext();
     } catch {
-      // Backend desligado: mantém o que já estava na tela.
+      toast.error("Não foi possível confirmar o encerramento da sessão.");
     }
-  }, []);
+    closeMenus();
+    router.replace("/portal/login");
+  }
 
   useEffect(() => {
-    loadProfile();
+    if (!accountOpen) return;
 
-    // Ao voltar para esta aba (ex.: depois de editar o perfil), atualiza de novo.
-    window.addEventListener("focus", loadProfile);
+    function handleClick(event: MouseEvent) {
+      if (
+        accountRef.current &&
+        !accountRef.current.contains(event.target as Node)
+      ) {
+        setAccountOpen(false);
+      }
+    }
 
-    return () => window.removeEventListener("focus", loadProfile);
-  }, [loadProfile]);
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setAccountOpen(false);
+    }
 
-  function closeMenu() {
-    setMenuOpen(false);
-  }
+    document.addEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [accountOpen]);
 
-  function toggleMenu() {
-    setMenuOpen((current) => !current);
-  }
-
-  function openPanelMenu() {
-    setMenuOpen(false);
-    onMenuClick?.();
-  }
-
-  const displayName = profile?.name || userName || "Minha conta";
-  const firstName = displayName.split(" ")[0];
-  const photoUrl = profile ? profile.avatarUrl : toAbsoluteUrl(userPhoto);
-  const showPhoto = Boolean(photoUrl) && !photoFailed;
-
-  let profileContent;
-
-  if (showPhoto) {
-    profileContent = (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={photoUrl as string}
-        alt=""
-        onError={() => setPhotoFailed(true)}
-        style={{
-          width: "100%",
-          height: "100%",
-          borderRadius: "50%",
-          objectFit: "cover",
-        }}
-      />
-    );
-  } else if (profile?.name) {
-    profileContent = (
-      <span
-        aria-hidden="true"
-        style={{ fontSize: "15px", fontWeight: 800, lineHeight: 1 }}
-      >
-        {getInitials(profile.name)}
-      </span>
-    );
-  } else {
-    profileContent = <span aria-hidden="true">👤</span>;
+  function menuLinkClass(active: boolean) {
+    return `vne-header__nav-link ${active ? "active" : ""}`;
   }
 
   return (
     <header className="vne-header">
       <div className="vne-header__container">
-        <a
-          href={`${SITE_URL}/`}
+        <Link
+          href="/portal"
           className="vne-header__logo"
+          onClick={closeMenus}
           aria-label="Vagas Nordestinas — página inicial"
         >
           <Image
@@ -196,92 +147,208 @@ export default function Header({
             className="vne-header__logo-image"
             style={{ width: "100%", height: "100%" }}
           />
-        </a>
+        </Link>
 
         <nav
           id="menu-principal"
           className={`vne-header__nav ${menuOpen ? "is-open" : ""}`}
           aria-label="Navegação principal"
         >
-          <a href={`${SITE_URL}/`} className="vne-header__nav-link">
+          <Link
+            href="/portal/jobs"
+            className={menuLinkClass(homeActive)}
+            onClick={closeMenus}
+          >
             Vagas
-          </a>
+          </Link>
 
-          <a href={`${SITE_URL}/dashboard`} className="vne-header__nav-link">
-            Dashboard
-          </a>
+          {isRecruiter && (
+            <Link
+              href="/portal/dashboard"
+              className={menuLinkClass(dashboardActive)}
+              onClick={closeMenus}
+            >
+              Dashboard
+            </Link>
+          )}
 
           <Link
             href="/dashboard"
-            className={`vne-header__nav-link ${aiResumeActive ? "active" : ""}`}
-            onClick={closeMenu}
+            className={menuLinkClass(aiResumeActive)}
+            onClick={closeMenus}
           >
             AI Resume
           </Link>
 
           <div className="vne-header__mobile-icons">
-            <a
-              href={`${SITE_URL}/`}
+            <Link
+              href="/portal/jobs"
               className="vne-header__mobile-search"
+              onClick={closeMenus}
             >
               <span aria-hidden="true">⌕</span>
-              Buscar
-            </a>
+              Buscar vagas
+            </Link>
 
             {onMenuClick && (
-              <button type="button" onClick={openPanelMenu}>
+              <button
+                type="button"
+                onClick={() => {
+                  closeMenus();
+                  onMenuClick();
+                }}
+              >
                 Menu do painel
               </button>
             )}
 
-            <a
-              href={`${SITE_URL}/profile`}
-              className="vne-header__mobile-login"
-              onClick={closeMenu}
-            >
-              <span className="vne-header__avatar" aria-hidden="true">
-                {showPhoto ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photoUrl as string} alt="" />
-                ) : profile?.name ? (
-                  getInitials(profile.name)
-                ) : (
-                  "👤"
-                )}
-              </span>
-              <span>{profile ? displayName : "Meu perfil"}</span>
-            </a>
+            {user ? (
+              <>
+                <Link
+                  href="/portal/profile"
+                  className="vne-header__mobile-user"
+                  onClick={closeMenus}
+                >
+                  <UserAvatar name={displayName} avatarUrl={avatarUrl} />
+                  <span>{displayName}</span>
+                </Link>
+                <Link
+                  href="/portal/minhas-candidaturas"
+                  className="vne-header__mobile-login"
+                  onClick={closeMenus}
+                >
+                  Minhas Candidaturas
+                </Link>
+                <Link
+                  href={supportPath}
+                  className="vne-header__mobile-login"
+                  onClick={closeMenus}
+                >
+                  {isAdmin ? "Chamados de suporte" : "Relatar problema"}
+                </Link>
+                <button type="button" onClick={handleLogout}>
+                  Sair
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/portal/login"
+                  className="vne-header__mobile-login"
+                  onClick={closeMenus}
+                >
+                  Entrar
+                </Link>
+                <Link
+                  href="/portal/signup"
+                  className="vne-header__mobile-signup"
+                  onClick={closeMenus}
+                >
+                  Criar conta
+                </Link>
+              </>
+            )}
           </div>
         </nav>
 
         <div className="vne-header__actions">
-          <a
-            href={`${SITE_URL}/`}
+          <Link
+            href="/portal/jobs"
             className="vne-header__icon-btn"
             aria-label="Buscar vagas"
           >
             <span aria-hidden="true">⌕</span>
-          </a>
+          </Link>
 
-          <a
-            href={`${SITE_URL}/profile`}
-            className="profile-icon"
-            aria-label={`Abrir perfil de ${displayName}`}
-            title={profile?.email ? `${displayName} — ${profile.email}` : displayName}
-            style={showPhoto ? { overflow: "hidden", padding: 0 } : undefined}
-          >
-            {profileContent}
-          </a>
+          {user ? (
+            <div className="vne-header__account" ref={accountRef}>
+              <button
+                type="button"
+                className="vne-header__account-btn"
+                onClick={() => setAccountOpen((current) => !current)}
+                aria-haspopup="menu"
+                aria-expanded={accountOpen}
+                aria-label={`Menu da conta de ${displayName}`}
+              >
+                <UserAvatar name={displayName} avatarUrl={avatarUrl} />
+                <span className="vne-header__account-name">{firstName}</span>
+              </button>
 
-          {profile && (
-            <span className="vne-header__user-name">{firstName}</span>
+              {accountOpen && (
+                <div className="vne-header__account-menu" role="menu">
+                  <div className="vne-header__account-info">
+                    <strong>{displayName}</strong>
+                    {user.email && <span>{user.email}</span>}
+                  </div>
+                  <Link
+                    href="/portal/profile"
+                    className="vne-header__account-item"
+                    role="menuitem"
+                    onClick={closeMenus}
+                  >
+                    Meu perfil
+                  </Link>
+                  <Link
+                    href="/portal/minhas-candidaturas"
+                    className="vne-header__account-item"
+                    role="menuitem"
+                    onClick={closeMenus}
+                  >
+                    Minhas candidaturas
+                  </Link>
+                  {isAdmin && (
+                    <Link
+                      href="/portal/admin/users"
+                      className="vne-header__account-item"
+                      role="menuitem"
+                      onClick={closeMenus}
+                    >
+                      Gerenciar usuários
+                    </Link>
+                  )}
+                  <Link
+                    href={supportPath}
+                    className="vne-header__account-item"
+                    role="menuitem"
+                    onClick={closeMenus}
+                  >
+                    {isAdmin ? "Chamados de suporte" : "Relatar problema"}
+                  </Link>
+                  <button
+                    type="button"
+                    className="vne-header__account-item"
+                    role="menuitem"
+                    onClick={handleLogout}
+                  >
+                    Sair
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              <Link
+                href="/portal/login"
+                className="vne-header__login-btn"
+                onClick={closeMenus}
+              >
+                Entrar
+              </Link>
+              <Link
+                href="/portal/signup"
+                className="vne-header__signup-btn"
+                onClick={closeMenus}
+              >
+                Criar conta
+              </Link>
+            </>
           )}
         </div>
 
         <button
           type="button"
           className={`vne-header__hamburger ${menuOpen ? "is-active" : ""}`}
-          onClick={toggleMenu}
+          onClick={() => setMenuOpen((current) => !current)}
           aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
           aria-expanded={menuOpen}
           aria-controls="menu-principal"
