@@ -1,7 +1,5 @@
+import { redirect } from "next/navigation";
+
 export default function ProfilePage() {
-  return (
-    <main>
-      <h1>Profile page</h1>
-    </main>
-  );
+  redirect("/portal/profile");
 }

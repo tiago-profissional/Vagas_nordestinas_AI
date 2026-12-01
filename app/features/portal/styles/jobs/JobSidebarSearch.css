@@ -1,0 +1,90 @@
+.ejob-edit-sidebar-search {
+  width: 100%;
+  min-width: 0;
+  padding: var(--espaco-4);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-card);
+  box-shadow: var(--sombra-card);
+}
+
+.ejob-edit-sidebar-search__title {
+  color: var(--cor-titulo);
+  font-size: var(--fonte-lg);
+  margin-bottom: var(--espaco-4);
+}
+
+.ejob-edit-sidebar-search__bar {
+  width: 100%;
+  min-height: var(--altura-campo);
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  padding: var(--espaco-2) var(--espaco-3);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda-forte);
+  border-radius: var(--raio-campo);
+}
+
+.ejob-edit-sidebar-search__bar:focus-within {
+  border-color: var(--cor-titulo);
+  box-shadow: 0 0 0 3px var(--cor-foco);
+}
+
+.ejob-edit-sidebar-search__icon {
+  color: var(--cor-titulo);
+  font-size: var(--fonte-xl);
+}
+
+.ejob-edit-sidebar-search__input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cor-texto);
+  font-size: var(--fonte-base);
+}
+
+.ejob-edit-sidebar-search__input::placeholder {
+  color: var(--cor-texto-secundario);
+  opacity: 1;
+}
+
+.ejob-edit-sidebar-search__divider {
+  flex: 0 0 1px;
+  height: 20px;
+  background: var(--cor-borda);
+}
+
+.ejob-edit-sidebar-search__arrow {
+  color: var(--cor-texto-secundario);
+  font-size: var(--fonte-xs);
+}
+
+.ejob-edit-sidebar-search__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-3);
+}
+
+.ejob-edit-sidebar-search__tag {
+  flex: 1 1 110px;
+  min-height: var(--altura-botao);
+  padding: var(--espaco-2);
+  color: var(--cor-titulo);
+  background: var(--cor-superficie-suave);
+  border: 1px solid var(--cor-borda-forte);
+  border-radius: var(--raio-pill);
+  font-size: var(--fonte-xs);
+  font-weight: 600;
+}
+
+.ejob-edit-sidebar-search__tag:hover {
+  background: var(--cor-selecao);
+}
+
+.ejob-edit-sidebar-search__tag--wide {
+  min-width: 0;
+}

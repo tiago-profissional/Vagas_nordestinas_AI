@@ -1,0 +1,72 @@
+# Portal
+
+O portal é exposto em `/portal/*` por `app/portal/[[...slug]]/page.tsx`, que
+carrega os estilos globais e `PortalRouter.tsx`. O roteador mantém as rotas
+legadas (por exemplo, `/portal/jobs`, `/portal/profile`, `/portal/dashboard`,
+`/portal/admin/users`, `/portal/tickets` e `/portal/termos-de-uso`) sem
+interferir nas demais rotas do Next.js. `shared/navigation/router.tsx` adapta
+links, parâmetros e navegação legados ao App Router.
+
+## Organização
+
+- `admin/`, `auth/`, `jobs/`, `legal/`, `profile/`, `resume/` e `support/`
+  contêm componentes agrupados por domínio; candidaturas ficam em
+  `profile/applications/`.
+- `shared/` concentra componentes e hooks usados por mais de um domínio.
+- `services/http/`, `services/jobs/` e `services/profile/` isolam transporte e
+  integrações. Os componentes dependem dessas funções, não diretamente das
+  rotas em `app/api`.
+- `services/support/ticketsApi.ts` centraliza as operações HTTP de tickets
+  (listagem e criação) e mantém o domínio tipado em `support/types/Ticket.ts`.
+- `assets/images/` reúne imagens; `types/` contém tipos partilhados e os tipos
+  específicos permanecem junto ao domínio; `styles/` separa estilos globais
+  dos estilos de cada domínio.
+
+## Integrações
+
+As funções de integração estão em `services/`. A home do portal consulta
+primeiro `/portal/api/database-jobs`, que lê `github_jobs` no MySQL. Se o banco
+não estiver configurado ou a consulta falhar, mantém os fallbacks existentes:
+`/portal/api/job-scraper` e `/api/collect-jobs`. A rota do scraper aceita
+opcionalmente `GITHUB_SCRAPER_API_TOKEN` como Bearer token, sem expô-lo ao
+navegador.
+
+Login, cadastro, sessão, perfil básico e recuperação de senha são atendidos
+pelas rotas Next `/api/auth/login`, `/api/auth/register`,
+`/api/auth/session`, `/api/auth/profile`, `/api/auth/forgot-password`,
+`/api/auth/reset-password` e `/api/auth/logout`. A sessão usa cookie HttpOnly
+assinado; respostas e logs não incluem tokens ou senhas. A recuperação grava
+apenas o hash do token em `password_resets` e envia o link por SMTP.
+
+O gerenciamento de vagas próprias (listar, criar, editar e excluir) usa as
+rotas Next `/api/my-jobs` e `/api/my-jobs/[id]`, com sessão e escopo pelo
+proprietário. Antes de usar em outro ambiente, aplique
+`database/migrations/2026-12-01-create-employer-jobs.sql`; a tabela
+`employer_jobs` mantém as vagas de recrutadores separadas das tabelas `jobs` e
+`github_jobs` usadas pelas listagens. O comparador continua usando o serviço
+separado configurado em `NEXT_PUBLIC_AI_API_URL`. Avatares usam URLs absolutas
+ou caminhos públicos servidos pelo próprio Next.js. Chamados, candidaturas,
+administração de usuários e perfil usam os Route Handlers locais e a sessão do
+portal.
+
+Variáveis de ambiente:
+
+- `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` (MySQL usado pelas
+  rotas de vagas, autenticação, perfil, chamados e candidaturas)
+- `DB_SSL` e `DB_SSL_CA` (opcionais para MySQL remoto com TLS)
+- `AUTH_SESSION_SECRET` (obrigatória para login/cadastro; segredo exclusivo de
+  pelo menos 32 bytes, diferente da senha do banco)
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` e
+  `SMTP_SECURE` (necessárias para envio das instruções de recuperação)
+- `NEXT_PUBLIC_APP_URL` (opcional; origem pública do Next usada no link de
+  redefinição; padrão: origem da requisição)
+- `GITHUB_SCRAPER_API_URL` (opcional; URL completa de um endpoint GET que
+  retorna `{ jobs }`, como `https://<host-do-scraper>/api/jobs`)
+- `GITHUB_SCRAPER_API_TOKEN` (opcional, apenas no servidor; Bearer token se o
+  endpoint do scraper exigir autenticação)
+- `NEXT_PUBLIC_AI_API_URL` (URL do serviço separado usado pelo comparador)
+- `GITHUB_TOKEN` (opcional e apenas no servidor; aumenta a cota da API GitHub
+  usada por `/api/collect-jobs`, usado apenas quando
+  `GITHUB_SCRAPER_API_URL` não estiver definida)
+
+O arquivo `.env.example` lista essas variáveis sem credenciais reais.

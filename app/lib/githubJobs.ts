@@ -1,5 +1,6 @@
 // Busca as vagas direto do GitHub (backend-br/vagas), sem banco de dados.
 // Funciona na Vercel: nada de localhost/MySQL.
+import { resolveJobUrl } from "./job-url";
 
 const REPO = "backend-br/vagas";
 const META_LABELS = ["PJ", "CLT", "Remoto", "Presencial", "Híbrido", "Júnior", "Pleno", "Sênior"];
@@ -55,7 +56,10 @@ function toJob(issue: GithubIssue): Job {
   return {
     id: issue.number,
     title: cleanTitle(issue.title),
-    url: issue.html_url,
+    url: resolveJobUrl({
+      html_url: issue.html_url,
+      description: issue.body ?? null,
+    }) || issue.html_url,
     skills: names.filter((name) => !META_LABELS.includes(name)),
     workModel: pick(names, ["Remoto", "Presencial", "Híbrido"], "Não informado"),
     seniority: pick(names, ["Sênior", "Pleno", "Júnior"], "Não informado"),

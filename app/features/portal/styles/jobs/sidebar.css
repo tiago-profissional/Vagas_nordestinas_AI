@@ -1,0 +1,78 @@
+/* Lista lateral da página de edição de vagas. */
+
+.vn-editjob-sidebar {
+  width: 100%;
+  min-width: 0;
+}
+
+.vn-editjob-sidebar__wrapper {
+  padding: var(--espaco-4);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-card);
+  box-shadow: var(--sombra-card);
+}
+
+.vn-editjob-sidebar__title {
+  font-size: var(--fonte-lg);
+  color: var(--cor-titulo);
+  margin-bottom: var(--espaco-4);
+}
+
+.vn-editjob-sidebar__list {
+  max-height: 560px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  padding: var(--espaco-1);
+  scrollbar-width: thin;
+  scrollbar-color: var(--cor-scrollbar) transparent;
+}
+
+.vn-editjob-sidebar__item {
+  display: block;
+  padding: var(--espaco-4);
+  background: var(--cor-superficie-suave);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-campo);
+  color: var(--cor-texto);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition:
+    border-color var(--transicao),
+    background-color var(--transicao);
+}
+
+.vn-editjob-sidebar__item:hover {
+  border-color: var(--cor-primaria);
+}
+
+.vn-editjob-sidebar__item--active {
+  border-color: var(--cor-primaria);
+  background: var(--cor-selecao);
+}
+
+.vn-editjob-sidebar__item-title {
+  font-size: var(--fonte-base);
+  font-weight: 700;
+  line-height: 1.4;
+  margin-bottom: var(--espaco-2);
+}
+
+.vn-editjob-sidebar__item-company {
+  color: var(--cor-titulo);
+  font-size: var(--fonte-sm);
+  margin-bottom: var(--espaco-1);
+}
+
+.vn-editjob-sidebar__item-location {
+  color: var(--cor-texto-secundario);
+  font-size: var(--fonte-sm);
+}
+
+@media (max-width: 768px) {
+  .vn-editjob-sidebar__list {
+    max-height: 320px;
+  }
+}
