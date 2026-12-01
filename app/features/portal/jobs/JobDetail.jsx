@@ -7,7 +7,11 @@ import {
   deleteApplicationApi,
   updateApplicationStatusApi,
 } from "../services/jobs/jobsApi.js";
-import { resolveJobUrl } from "@/app/lib/job-url";
+import { sanitizeJobDescription } from "@/app/lib/job-description";
+import {
+  isDirectWhatsAppUrl,
+  resolveJobUrl,
+} from "@/app/lib/job-url";
 import { Link, useNavigate } from "../shared/navigation/router";
 import "../styles/jobs/JobDetail.css";
 
@@ -179,19 +183,6 @@ function JobDetail({
     return [];
   }
 
-  function cleanDescription(description) {
-    if (!description) return "Nenhuma descrição fornecida para esta vaga.";
-    return String(description)
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/^#{1,6}\s+/gm, "")
-      .replace(/\*\*(.*?)\*\*/g, "$1")
-      .replace(/\*(.*?)\*/g, "$1")
-      .replace(/\[(.*?)\]\((.*?)\)/g, "$1")
-      .replace(/^\s*[-*]\s+/gm, "\n")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
-  }
-
   function formatDate(value) {
     if (!value) return "Não informada";
     const date = new Date(value);
@@ -200,6 +191,10 @@ function JobDetail({
   }
 
   const applyUrl = resolveJobUrl(job);
+  const isWhatsAppApplyUrl = isDirectWhatsAppUrl(applyUrl);
+  const applyActionLabel = isWhatsAppApplyUrl
+    ? "Candidatar-se via WhatsApp"
+    : "Candidatar-se";
 
   async function handleApply(event) {
     if (submitting) {
@@ -348,7 +343,9 @@ function JobDetail({
 
       <div className="jd-section">
         <h3 className="jd-section-title">📝 Descrição da vaga</h3>
-        <div className="jd-description">{cleanDescription(job.description)}</div>
+        <div className="jd-description">
+          {sanitizeJobDescription(job.description)}
+        </div>
       </div>
 
       {applyUrl ? (
@@ -358,7 +355,7 @@ function JobDetail({
           rel="noopener noreferrer"
           className="jd-apply-btn"
           onClick={handleApply}
-          aria-label={`Candidatar-se à vaga ${job.title || ""} em uma nova aba`}
+          aria-label={`${applyActionLabel} à vaga ${job.title || ""} em uma nova aba`}
           aria-disabled={submitting}
         >
           <img
@@ -367,7 +364,7 @@ function JobDetail({
             aria-hidden="true"
             className="jd-apply-icon"
           />
-          <span>{submitting ? "Registrando..." : "Candidatar-se"}</span>
+          <span>{submitting ? "Registrando..." : applyActionLabel}</span>
         </a>
       ) : (
         <>
