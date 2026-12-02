@@ -11,12 +11,16 @@ import { getJobById } from "../services/jobs/jobsApi.js";
 
 import "../styles/jobs/Home.css";
 
-export default function Home({ jobs, loadingJobs, errorJobs }) {
+export default function Home({ loadJobs }) {
   const { id } = useParams();
   const [searchText, setSearchText] = useState("");
   const [location, setLocation] = useState("");
   const [onlyRemote, setOnlyRemote] = useState(false);
   const [employmentType, setEmploymentType] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [jobListing, setJobListing] = useState(null);
+  const [loadingJobs, setLoadingJobs] = useState(true);
+  const [errorJobs, setErrorJobs] = useState(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [jobDetail, setJobDetail] = useState({
     id: null,
@@ -25,6 +29,43 @@ export default function Home({ jobs, loadingJobs, errorJobs }) {
     error: null,
     notFound: false,
   });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => {
+      setLoadingJobs(true);
+      setErrorJobs(null);
+      loadJobs({
+        signal: controller.signal,
+        page: currentPage,
+        search: searchText,
+        location,
+        remote: onlyRemote,
+        employmentType,
+      })
+        .then((listing) => {
+          if (!controller.signal.aborted) setJobListing(listing);
+        })
+        .catch((error) => {
+          if (controller.signal.aborted) return;
+          setJobListing(null);
+          setErrorJobs(error instanceof Error ? error.message : "Erro ao carregar vagas");
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoadingJobs(false);
+        });
+    }, 250);
+
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [loadJobs, currentPage, searchText, location, onlyRemote, employmentType]);
+
+  function updateFilter(setter, value) {
+    setter(value);
+    setCurrentPage(1);
+  }
 
   function closeDetail() {
     setDetailOpen(false);
@@ -84,7 +125,7 @@ export default function Home({ jobs, loadingJobs, errorJobs }) {
     return () => controller.abort();
   }, [id]);
 
-  const jobsArray = Array.isArray(jobs) ? jobs : [];
+  const jobsArray = Array.isArray(jobListing?.jobs) ? jobListing.jobs : [];
 
   function handleSelect(job) {
     if (!job?.id) return;
@@ -115,6 +156,8 @@ export default function Home({ jobs, loadingJobs, errorJobs }) {
     searchText.trim() !== "" || location.trim() !== "" || onlyRemote || employmentType !== "";
 
   const filteredJobs = useMemo(() => {
+    if (jobListing?.databasePaginated) return jobsArray;
+
     return jobsArray.filter((job) => {
       const title = normalizeText(job.title);
       const company = normalizeText(job.company);
@@ -134,9 +177,12 @@ export default function Home({ jobs, loadingJobs, errorJobs }) {
       const matchType = !employmentType || jobType === normalizeEmploymentType(employmentType);
       return matchSearch && matchLocation && matchRemote && matchType;
     });
-  }, [jobsArray, searchText, location, onlyRemote, employmentType]);
+  }, [jobsArray, jobListing?.databasePaginated, searchText, location, onlyRemote, employmentType]);
 
   const noSearchResults = hasSearchFilters && filteredJobs.length === 0;
+  const totalPages = jobListing?.databasePaginated
+    ? jobListing.totalPages
+    : Math.ceil(filteredJobs.length / 30);
   const loadingJobDetail = Boolean(id) && (jobDetail.id !== id || jobDetail.loading);
   const selectedJob = useMemo(() => {
     if (noSearchResults || !id) return null;
@@ -145,7 +191,7 @@ export default function Home({ jobs, loadingJobs, errorJobs }) {
   const selectedJobNotFound =
     Boolean(id) && jobDetail.id === id && jobDetail.notFound;
 
-  if (errorJobs || loadingJobs) {
+  if ((errorJobs || loadingJobs) && !jobListing) {
     return (
       <>
         <TermsConsentModal />
@@ -176,16 +222,24 @@ export default function Home({ jobs, loadingJobs, errorJobs }) {
       <div className="home-page page-wrapper">
         <Headers />
         <div className="container">
+          {errorJobs && (
+            <div className="error-container" role="alert">
+              <p>{errorJobs}</p>
+            </div>
+          )}
+          {loadingJobs && (
+            <p className="home-loading" role="status">Atualizando vagas...</p>
+          )}
           <section className="search-area">
             <SearchBar
               searchText={searchText}
-              setSearchText={setSearchText}
+              setSearchText={(value) => updateFilter(setSearchText, value)}
               location={location}
-              setLocation={setLocation}
+              setLocation={(value) => updateFilter(setLocation, value)}
               onlyRemote={onlyRemote}
-              setOnlyRemote={setOnlyRemote}
+              setOnlyRemote={(value) => updateFilter(setOnlyRemote, value)}
               employmentType={employmentType}
-              setEmploymentType={setEmploymentType}
+              setEmploymentType={(value) => updateFilter(setEmploymentType, value)}
             />
           </section>
           <main className="layout">
@@ -195,6 +249,10 @@ export default function Home({ jobs, loadingJobs, errorJobs }) {
                 selectedJobId={selectedJob?.id}
                 onSelect={handleSelect}
                 noSearchResults={noSearchResults}
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+                serverPaginated={Boolean(jobListing?.databasePaginated)}
               />
             </aside>
             <section

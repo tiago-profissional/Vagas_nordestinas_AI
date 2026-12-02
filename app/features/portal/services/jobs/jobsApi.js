@@ -26,10 +26,20 @@ function waitBeforeRetry(signal) {
 }
 
 async function fetchDatabaseJobs(options = {}) {
+  const params = new URLSearchParams({
+    page: String(options.page || 1),
+  });
+  if (options.search?.trim()) params.set("search", options.search.trim());
+  if (options.location?.trim()) params.set("location", options.location.trim());
+  if (options.remote) params.set("remote", "true");
+  if (options.employmentType) {
+    params.set("employmentType", options.employmentType);
+  }
+
   let response;
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     try {
-      response = await fetch("/portal/api/database-jobs?limit=100", {
+      response = await fetch(`/portal/api/database-jobs?${params}`, {
         headers: { Accept: "application/json" },
         signal: options.signal,
         cache: "no-store",
@@ -60,7 +70,10 @@ async function fetchDatabaseJobs(options = {}) {
   if (!Array.isArray(data?.jobs)) {
     throw new Error("O banco de dados retornou uma lista de vagas inválida.");
   }
-  return data.jobs.map(withResolvedJobUrl);
+  return {
+    ...data,
+    jobs: data.jobs.map(withResolvedJobUrl),
+  };
 }
 
 async function fetchDatabaseJobById(id, options = {}) {
@@ -216,8 +229,8 @@ export async function fetchJobs(options = {}) {
   let databaseState = "indisponível";
   try {
     const databaseJobs = await fetchDatabaseJobs(options);
-    if (databaseJobs?.length) return databaseJobs;
-    databaseState = databaseJobs === null ? "não configurado" : "sem vagas";
+    if (databaseJobs) return databaseJobs;
+    databaseState = "não configurado";
   } catch (databaseError) {
     if (options.signal?.aborted) throw databaseError;
   }
@@ -228,7 +241,15 @@ export async function fetchJobs(options = {}) {
       limit: 100,
       signal: options.signal,
     });
-    return jobs.map((job) => toPortalJob(job, provider));
+    const fallbackJobs = jobs.map((job) => toPortalJob(job, provider));
+    return {
+      jobs: fallbackJobs,
+      page: 1,
+      pageSize: 30,
+      totalCount: fallbackJobs.length,
+      totalPages: Math.ceil(fallbackJobs.length / 30),
+      databasePaginated: false,
+    };
   } catch (fallbackError) {
     const detail =
       fallbackError instanceof Error

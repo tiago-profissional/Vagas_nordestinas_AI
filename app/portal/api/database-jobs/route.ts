@@ -3,20 +3,22 @@ import { createPool, type Pool, type PoolOptions, type RowDataPacket } from "mys
 
 type ScraperJobRow = RowDataPacket & {
   id: number;
-  source: string;
-  source_url: string;
-  apply_url: string | null;
   title: string | null;
   company: string | null;
-  description: string | null;
   work_mode: string | null;
-  seniority: string | null;
   employment_type: string | null;
   city: string | null;
   state: string | null;
-  published_at: Date | string | null;
-  fetched_at: Date | string;
+  source?: string;
+  source_url?: string;
+  apply_url?: string | null;
+  description?: string | null;
+  seniority?: string | null;
+  published_at?: Date | string | null;
+  fetched_at?: Date | string;
 };
+
+const JOBS_PAGE_SIZE = 30;
 
 const globalForMysql = globalThis as typeof globalThis & {
   mysqlJobsPool?: Pool;
@@ -96,6 +98,11 @@ function getJobSelect() {
           FROM jobs`;
 }
 
+function getJobCardSelect() {
+  return `SELECT id, title, company, work_mode, employment_type, city, state
+          FROM jobs`;
+}
+
 export async function GET(request: Request) {
   try {
     const pool = getPool();
@@ -118,17 +125,80 @@ export async function GET(request: Request) {
         [id],
       );
       rows = result;
+      return NextResponse.json({
+        configured: true,
+        jobs: rows.map(toPortalJob),
+      });
     } else {
-      const requestedLimit = Number(searchParams.get("limit")) || 100;
-      const limit = Math.min(Math.max(Math.trunc(requestedLimit), 1), 100);
+      const requestedPage = Number(searchParams.get("page") || 1);
+      if (!Number.isSafeInteger(requestedPage) || requestedPage < 1) {
+        return NextResponse.json({ error: "Página inválida." }, { status: 400 });
+      }
+
+      const offset = (requestedPage - 1) * JOBS_PAGE_SIZE;
+      if (!Number.isSafeInteger(offset)) {
+        return NextResponse.json({ error: "Página inválida." }, { status: 400 });
+      }
+
+      const conditions = [
+        "title IS NOT NULL",
+        "TRIM(title) <> ''",
+      ];
+      const parameters: (string | number)[] = [];
+      const search = searchParams.get("search")?.trim();
+      const location = searchParams.get("location")?.trim();
+      const remoteOnly = searchParams.get("remote") === "true";
+      const employmentType = searchParams.get("employmentType");
+
+      if (search) {
+        conditions.push("(title LIKE ? OR company LIKE ?)");
+        parameters.push(`%${search}%`, `%${search}%`);
+      }
+      if (location) {
+        conditions.push("(city LIKE ? OR state LIKE ?)");
+        parameters.push(`%${location}%`, `%${location}%`);
+      }
+      if (remoteOnly) {
+        conditions.push("LOWER(TRIM(work_mode)) IN ('remote', 'remoto')");
+      }
+      if (employmentType === "full_time") {
+        conditions.push(
+          "LOWER(TRIM(employment_type)) IN ('full_time', 'full-time', 'tempo integral')",
+        );
+      } else if (employmentType === "part_time") {
+        conditions.push(
+          "LOWER(TRIM(employment_type)) IN ('part_time', 'part-time', 'meio período', 'meio periodo')",
+        );
+      } else if (employmentType) {
+        return NextResponse.json(
+          { error: "Tipo de contratação inválido." },
+          { status: 400 },
+        );
+      }
+
+      const whereClause = `WHERE ${conditions.join(" AND ")}`;
+      const [countRows] = await pool.query<(RowDataPacket & { totalCount: number })[]>(
+        `SELECT COUNT(*) AS totalCount FROM jobs ${whereClause}`,
+        parameters,
+      );
+      const totalCount = Number(countRows[0]?.totalCount || 0);
       const [result] = await pool.query<ScraperJobRow[]>(
-        `${getJobSelect()}
-         WHERE title IS NOT NULL AND TRIM(title) <> ''
-         ORDER BY COALESCE(published_at, fetched_at) DESC, id DESC
-         LIMIT ?`,
-        [limit],
+        `${getJobCardSelect()} ${whereClause}
+         ORDER BY id DESC
+         LIMIT ${JOBS_PAGE_SIZE} OFFSET ?`,
+        [...parameters, offset],
       );
       rows = result;
+
+      return NextResponse.json({
+        configured: true,
+        jobs: rows.map(toPortalJob),
+        page: requestedPage,
+        pageSize: JOBS_PAGE_SIZE,
+        totalCount,
+        totalPages: Math.ceil(totalCount / JOBS_PAGE_SIZE),
+        databasePaginated: true,
+      });
     }
 
     return NextResponse.json({

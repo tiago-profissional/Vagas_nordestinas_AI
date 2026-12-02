@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "../shared/navigation/router";
 import "../styles/jobs/Home.css";
 
@@ -28,24 +28,28 @@ function getPageItems(current, total) {
   ];
 }
 
-function JobList({ jobs, selectedJobId, onSelect, noSearchResults }) {
-  const [currentPage, setCurrentPage] = useState(1);
-  const jobsPerPage = 10;
-
+function JobList({
+  jobs,
+  selectedJobId,
+  onSelect,
+  noSearchResults,
+  currentPage,
+  totalPages: suppliedTotalPages,
+  onPageChange,
+  serverPaginated,
+}) {
+  const jobsPerPage = 30;
   const jobsArray = Array.isArray(jobs) ? jobs : [];
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [jobs]);
-
-  const totalPages = Math.ceil(jobsArray.length / jobsPerPage);
+  const totalPages = suppliedTotalPages ?? Math.ceil(jobsArray.length / jobsPerPage);
 
   const currentJobs = useMemo(() => {
+    if (serverPaginated) return jobsArray;
     const startIndex = (currentPage - 1) * jobsPerPage;
     const endIndex = startIndex + jobsPerPage;
 
     return jobsArray.slice(startIndex, endIndex);
-  }, [jobsArray, currentPage]);
+  }, [jobsArray, currentPage, serverPaginated]);
 
   if (jobsArray.length === 0) {
     return (
@@ -130,7 +134,7 @@ function JobList({ jobs, selectedJobId, onSelect, noSearchResults }) {
 
   function goToPage(page) {
     if (page < 1 || page > totalPages) return;
-    setCurrentPage(page);
+    onPageChange(page);
   }
 
   return (

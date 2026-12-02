@@ -25,8 +25,10 @@ links, parâmetros e navegação legados ao App Router.
 ## Integrações
 
 As funções de integração estão em `services/`. A home do portal consulta
-primeiro `/portal/api/database-jobs`, que lê `github_jobs` no MySQL. Se o banco
-não estiver configurado ou a consulta falhar, mantém os fallbacks existentes:
+primeiro `/portal/api/database-jobs`, que lê `jobs` no MySQL em páginas de 30
+registros, conta as páginas a partir dos resultados da consulta e ordena por
+`id DESC`. A busca e os filtros são aplicados no banco. Se o banco não estiver
+configurado ou a consulta falhar, mantém os fallbacks existentes:
 `/portal/api/job-scraper` e `/api/collect-jobs`. A rota do scraper aceita
 opcionalmente `GITHUB_SCRAPER_API_TOKEN` como Bearer token, sem expô-lo ao
 navegador.
