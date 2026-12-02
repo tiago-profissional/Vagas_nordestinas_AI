@@ -40,9 +40,6 @@ export default function PortalRouter() {
   const pathname = usePathname().replace(/^\/portal/, "") || "/";
   const [user, setUser] = useState<PortalUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [jobs, setJobs] = useState<unknown[]>([]);
-  const [loadingJobs, setLoadingJobs] = useState(true);
-  const [errorJobs, setErrorJobs] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -95,36 +92,12 @@ export default function PortalRouter() {
     };
   }, []);
 
-  const isJobsPage = pathname === "/" || pathname === "/jobs" || /^\/jobs\/[^/]+$/.test(pathname);
-
-  useEffect(() => {
-    if (!isJobsPage) return;
-
-    const controller = new AbortController();
-    async function loadJobs() {
-      setLoadingJobs(true);
-      setErrorJobs(null);
-      try {
-        setJobs(await fetchJobs({ signal: controller.signal }));
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        setJobs([]);
-        setErrorJobs(error instanceof Error ? error.message : "Erro ao carregar vagas");
-      } finally {
-        if (!controller.signal.aborted) setLoadingJobs(false);
-      }
-    }
-
-    void loadJobs();
-    return () => controller.abort();
-  }, [isJobsPage]);
-
   let page: ReactNode;
   let requiredRoles: string[] | null = null;
   let protectedRoute = false;
 
   if (pathname === "/" || pathname === "/jobs" || /^\/jobs\/[^/]+$/.test(pathname)) {
-    page = <Home jobs={jobs} loadingJobs={loadingJobs} errorJobs={errorJobs} />;
+    page = <Home loadJobs={fetchJobs} />;
   } else if (pathname === "/signup") {
     page = <Signup onSignup={setUser} />;
   } else if (pathname === "/login") {
