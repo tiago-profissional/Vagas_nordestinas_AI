@@ -1,22 +1,21 @@
 import { NextResponse } from "next/server";
 import { createPool, type Pool, type PoolOptions, type RowDataPacket } from "mysql2/promise";
 
-type GithubJobRow = RowDataPacket & {
+type ScraperJobRow = RowDataPacket & {
   id: number;
-  external_id: number | null;
+  source: string;
+  source_url: string;
+  apply_url: string | null;
   title: string | null;
   company: string | null;
-  salary_min: number | string | null;
-  salary_max: number | string | null;
-  employment_types: string | string[] | null;
-  location_text: string | null;
-  url: string | null;
-  skills: string | null;
-  work_model: string | null;
-  seniority: string | null;
-  posted_by: string | null;
-  posted_at: Date | string | null;
   description: string | null;
+  work_mode: string | null;
+  seniority: string | null;
+  employment_type: string | null;
+  city: string | null;
+  state: string | null;
+  published_at: Date | string | null;
+  fetched_at: Date | string;
 };
 
 const globalForMysql = globalThis as typeof globalThis & {
@@ -65,51 +64,36 @@ function getPool() {
   return globalForMysql.mysqlJobsPool;
 }
 
-function normalizeEmploymentTypes(value: GithubJobRow["employment_types"]) {
-  if (Array.isArray(value)) return value.join(", ");
-  if (typeof value !== "string" || !value) return "";
-
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (Array.isArray(parsed)) {
-      return parsed.filter((item): item is string => typeof item === "string").join(", ");
-    }
-  } catch {
-    return value;
-  }
-  return value;
-}
-
-function toPortalJob(row: GithubJobRow) {
-  const location = row.location_text || "";
+function toPortalJob(row: ScraperJobRow) {
+  const location = [row.city, row.state].filter(Boolean).join(", ");
+  const url = row.apply_url || row.source_url;
   return {
-    id: `mysql-${row.external_id ?? row.id}`,
+    id: `mysql-${row.id}`,
     title: row.title || "Título não informado",
-    company: row.company || row.posted_by || "Empresa não informada",
-    city: location,
-    state: "",
-    location: location || row.work_model || "Local não informado",
-    salary_min: row.salary_min,
-    salary_max: row.salary_max,
-    employment_type: normalizeEmploymentTypes(row.employment_types),
-    work_mode: row.work_model || "",
+    company: row.company || "Empresa não informada",
+    city: row.city || "",
+    state: row.state || "",
+    location: location || row.work_mode || "Local não informado",
+    salary_min: null,
+    salary_max: null,
+    employment_type: row.employment_type || "",
+    work_mode: row.work_mode || "",
     seniority: row.seniority || "",
-    skills: row.skills || "[]",
-    posted_by: row.posted_by,
-    posted_at: row.posted_at,
+    skills: "[]",
+    posted_at: row.published_at || row.fetched_at,
     description: row.description,
-    url: row.url,
-    apply_url: row.url,
-    source: "GitHub",
+    url,
+    apply_url: url,
+    source: row.source || "Job scraper",
     externalSource: true,
   };
 }
 
 function getJobSelect() {
-  return `SELECT id, external_id, title, company, salary_min, salary_max,
-                 employment_types, location_text, url, skills, work_model,
-                 seniority, posted_by, posted_at, description
-          FROM github_jobs`;
+  return `SELECT id, source, source_url, apply_url, title, company, description,
+                 work_mode, seniority, employment_type, city, state,
+                 published_at, fetched_at
+          FROM jobs`;
 }
 
 export async function GET(request: Request) {
@@ -121,7 +105,7 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const requestedId = searchParams.get("id");
-    let rows: GithubJobRow[];
+    let rows: ScraperJobRow[];
 
     if (requestedId !== null) {
       const id = Number(requestedId);
@@ -129,18 +113,18 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: "ID da vaga inválido." }, { status: 400 });
       }
 
-      const [result] = await pool.query<GithubJobRow[]>(
-        `${getJobSelect()} WHERE COALESCE(external_id, id) = ? LIMIT 1`,
+      const [result] = await pool.query<ScraperJobRow[]>(
+        `${getJobSelect()} WHERE id = ? LIMIT 1`,
         [id],
       );
       rows = result;
     } else {
       const requestedLimit = Number(searchParams.get("limit")) || 100;
       const limit = Math.min(Math.max(Math.trunc(requestedLimit), 1), 100);
-      const [result] = await pool.query<GithubJobRow[]>(
+      const [result] = await pool.query<ScraperJobRow[]>(
         `${getJobSelect()}
          WHERE title IS NOT NULL AND TRIM(title) <> ''
-         ORDER BY posted_at DESC, id DESC
+         ORDER BY COALESCE(published_at, fetched_at) DESC, id DESC
          LIMIT ?`,
         [limit],
       );
