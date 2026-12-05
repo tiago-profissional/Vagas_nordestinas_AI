@@ -15,6 +15,7 @@ import {
 import { Link, useNavigate } from "../shared/navigation/router";
 import SaveJobButton from "./SaveJobButton.jsx";
 import ShareJobButton from "./ShareJobButton.jsx";
+import ReportJobButton from "./ReportJobButton.jsx";
 import "../styles/jobs/JobDetail.css";
 
 function JobDetail({
@@ -290,6 +291,7 @@ function JobDetail({
         <div className="jd-header-actions">
           <SaveJobButton job={job} />
           <ShareJobButton job={job} />
+          <ReportJobButton job={job} />
         </div>
       </div>
 
