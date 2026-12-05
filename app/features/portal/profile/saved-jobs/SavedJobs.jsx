@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "../../shared/navigation/router";
 import toast from "react-hot-toast";
 import Headers from "../../shared/Headers";
@@ -15,23 +15,33 @@ export default function SavedJobs() {
   const [error, setError] = useState("");
   const [pendingId, setPendingId] = useState(null);
 
-  const loadSavedJobs = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      setSavedJobs(await fetchSavedJobsApi());
-    } catch (loadError) {
-      const message = loadError.message || "Erro ao carregar vagas salvas.";
-      setError(message);
-      toast.error(message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // reloadKey muda no "Tentar novamente" e dispara o efeito de novo.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    loadSavedJobs();
-  }, [loadSavedJobs]);
+    const controller = new AbortController();
+    fetchSavedJobsApi({ signal: controller.signal })
+      .then((items) => {
+        setSavedJobs(items);
+        setError("");
+      })
+      .catch((loadError) => {
+        if (loadError?.name === "AbortError") return;
+        const message = loadError.message || "Erro ao carregar vagas salvas.";
+        setError(message);
+        toast.error(message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  function loadSavedJobs() {
+    setLoading(true);
+    setError("");
+    setReloadKey((key) => key + 1);
+  }
 
   async function removeSavedJob(savedJob) {
     if (pendingId !== null) return;
