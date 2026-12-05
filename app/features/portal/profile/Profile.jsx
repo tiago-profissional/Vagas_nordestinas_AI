@@ -11,6 +11,7 @@ import {
 } from "../services/profile/profileApi.js";
 import { resolveAvatarUrl } from "../services/profile/avatarUrl.js";
 import "../styles/profile/profile.css";
+import SocialLogin from "../auth/SocialLogin.jsx";
 
 const EMPTY_PROFILE = {
   name: "",
@@ -405,6 +406,8 @@ export default function Profile() {
               </form>
             )}
             {!loading && !loadError && (
+              <>
+              <SocialLogin link />
               <section className="vn-profile__delete-account">
                 <div>
                   <h2>Excluir conta</h2>
@@ -422,6 +425,7 @@ export default function Profile() {
                   {deletingAccount ? "Excluindo..." : "Excluir minha conta"}
                 </button>
               </section>
+              </>
             )}
           </main>
         </div>

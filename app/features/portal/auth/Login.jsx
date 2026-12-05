@@ -6,6 +6,7 @@ import {
   storeAuthUser,
 } from "../services/auth/authApi.js";
 import Headers from "../shared/Headers.jsx";
+import SocialLogin from "./SocialLogin.jsx";
 import "../styles/auth/Signup.css";
 
 function Login({ onLogin }) {
@@ -103,6 +104,8 @@ function Login({ onLogin }) {
         >
           {loading ? "Aguarde..." : "Entrar"}
         </button>
+
+        <SocialLogin />
 
         <p className="auth-bottom-text">
           Ainda não tem uma conta?{" "}

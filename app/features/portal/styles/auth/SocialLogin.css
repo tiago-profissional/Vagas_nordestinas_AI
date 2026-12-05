@@ -1,0 +1,28 @@
+.social-login {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-4);
+}
+
+.social-login__title {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  text-align: center;
+  font-size: var(--fonte-sm);
+}
+
+.social-login__button {
+  display: block;
+  padding: var(--espaco-3) var(--espaco-4);
+  border: 1px solid var(--cor-borda-forte);
+  border-radius: var(--raio-campo);
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+}
+
+.social-login__done {
+  margin: 0;
+  text-align: center;
+}
