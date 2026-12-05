@@ -37,6 +37,7 @@ function JobList({
   totalPages: suppliedTotalPages,
   onPageChange,
   serverPaginated,
+  linkQuery = "",
 }) {
   const jobsPerPage = 30;
   const jobsArray = Array.isArray(jobs) ? jobs : [];
@@ -58,7 +59,7 @@ function JobList({
 
         <p>
           {noSearchResults
-            ? "Tente pesquisar por outro cargo, empresa, cidade ou estado."
+            ? "Nenhuma vaga combina com essa busca. Remova algum filtro ou use 'Limpar filtros'."
             : "Ainda não existem vagas cadastradas."}
         </p>
       </div>
@@ -143,7 +144,7 @@ function JobList({
         {currentJobs.map((job) => (
           <Link
             key={job.id}
-            to={`/jobs/${job.id}`}
+            to={`/jobs/${job.id}${linkQuery ? `?${linkQuery}` : ""}`}
             className={`job ${
               String(selectedJobId) === String(job.id) ? "selected" : ""
             }`}
