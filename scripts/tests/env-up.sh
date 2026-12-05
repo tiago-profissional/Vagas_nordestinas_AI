@@ -50,6 +50,8 @@ DB_SSL=false
 APP_URL=https://vagasnordestinas.com
 AUTH_SESSION_SECRET=$SECRET
 TRUST_PROXY=true
+GOOGLE_CLIENT_ID=cliente-ficticio-de-teste
+GOOGLE_CLIENT_SECRET=valor-ficticio-sem-uso
 RESUME_STORAGE_DIR=$(cygpath -m "$REPO/../.wt-teste-storage")
 ENV
 echo "Ambiente pronto em $(git -C "$WT" log --oneline -1). Agora: bash scripts/tests/env-run.sh"
