@@ -1,6 +1,7 @@
-import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { NextResponse } from "next/server";
 
+import type { ApplicationStatus } from "./application-status";
 import {
   AuthConfigurationError,
   getAuthPool,
@@ -16,7 +17,8 @@ export type ApplicationRow = RowDataPacket & {
   company: string;
   location: string;
   apply_url: string | null;
-  status: "in_progress" | "applied";
+  status: ApplicationStatus;
+  personal_note: string;
   created_at: Date | string;
   updated_at: Date | string;
 };
@@ -144,10 +146,12 @@ export async function readApplicationInput(request: Request): Promise<Applicatio
   };
 }
 
+export const APPLICATION_COLUMNS = `id, user_id, job_id, job_source, job_title,
+  company, location, apply_url, status, personal_note, created_at, updated_at`;
+
 export async function findApplication(id: number, userId: number) {
   const [rows] = await getAuthPool().execute<ApplicationRow[]>(
-    `SELECT id, user_id, job_id, job_source, job_title, company, location,
-            apply_url, status, created_at, updated_at
+    `SELECT ${APPLICATION_COLUMNS}
      FROM portal_job_applications
      WHERE id = ? AND user_id = ?
      LIMIT 1`,
@@ -166,6 +170,7 @@ export function toPublicApplication(row: ApplicationRow) {
     location: row.location,
     apply_url: row.apply_url,
     status: row.status,
+    personal_note: row.personal_note ?? "",
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -197,11 +202,64 @@ export async function saveApplication(
       input.apply_url,
     ],
   );
+  // affectedRows = 1: candidatura nova; 2: já existia (só atualizou dados).
+  if (result.affectedRows === 1) {
+    await recordApplicationEvent(pool, {
+      applicationId: result.insertId,
+      userId,
+      fromStatus: null,
+      toStatus: "in_progress",
+      note: "Candidatura registrada",
+    });
+  }
   const application = await findApplication(result.insertId, userId);
   if (!application) {
     throw new Error("application_insert_not_found");
   }
   return application;
+}
+
+type Executor = Pick<PoolConnection, "execute">;
+
+/** Linha do tempo: cada mudança de estado fica registrada com data. */
+export async function recordApplicationEvent(
+  executor: Executor,
+  event: {
+    applicationId: number;
+    userId: number;
+    fromStatus: ApplicationStatus | null;
+    toStatus: ApplicationStatus;
+    note?: string;
+  },
+) {
+  await executor.execute(
+    `INSERT INTO portal_job_application_events
+       (application_id, user_id, from_status, to_status, note)
+     VALUES (?, ?, ?, ?, ?)`,
+    [event.applicationId, event.userId, event.fromStatus, event.toStatus, event.note ?? ""],
+  );
+}
+
+export type ApplicationEventRow = RowDataPacket & {
+  id: number;
+  from_status: string | null;
+  to_status: string;
+  note: string;
+  created_at: Date | string;
+};
+
+/** Eventos da candidatura, só se ela for do usuário (JOIN com user_id). */
+export async function listApplicationEvents(applicationId: number, userId: number) {
+  const [rows] = await getAuthPool().execute<ApplicationEventRow[]>(
+    `SELECT e.id, e.from_status, e.to_status, e.note, e.created_at
+     FROM portal_job_application_events e
+     JOIN portal_job_applications a ON a.id = e.application_id
+     WHERE e.application_id = ? AND a.user_id = ?
+     ORDER BY e.created_at ASC, e.id ASC
+     LIMIT 200`,
+    [applicationId, userId],
+  );
+  return rows;
 }
 
 function safeErrorCode(error: unknown) {

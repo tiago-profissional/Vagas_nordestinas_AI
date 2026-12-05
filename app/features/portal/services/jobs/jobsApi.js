@@ -359,6 +359,27 @@ export async function updateApplicationStatusApi(id, status) {
   return data.application;
 }
 
+/** Detalhe com linha do tempo (card #56). */
+export async function fetchApplicationDetailApi(id, options = {}) {
+  const data = await applicationsRequest(`/${encodeURIComponent(String(id))}`, options);
+  if (!data?.application || !Array.isArray(data.events)) {
+    throw new Error("A API não retornou o histórico da candidatura.");
+  }
+  return data;
+}
+
+/** Muda estado e/ou nota: { status?, note? }. Devolve candidatura e eventos. */
+export async function patchApplicationApi(id, changes) {
+  const data = await applicationsRequest(`/${encodeURIComponent(String(id))}`, {
+    method: "PATCH",
+    body: changes,
+  });
+  if (!data?.application) {
+    throw new Error("A API não retornou a candidatura atualizada.");
+  }
+  return data;
+}
+
 export async function deleteApplicationApi(id) {
   return applicationsRequest(`/${encodeURIComponent(String(id))}`, {
     method: "DELETE",
