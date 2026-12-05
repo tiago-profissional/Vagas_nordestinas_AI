@@ -16,6 +16,7 @@ import {
   type ResumeStatusName,
   type ResumeTip,
 } from "./resume-profile";
+import { scoreResume } from "./resume-score";
 
 export const MAX_RESUME_VERSIONS = 20;
 const MAX_ATTEMPTS = 5;
@@ -108,7 +109,10 @@ export function toPublicResume(row: ResumeRow) {
 }
 
 export function toProfileResponse(row: ResumeRow) {
+  // Nota por regras (#79), sobre a versão confirmada quando houver.
+  const current = parseJson<ResumeProfile>(row.confirmed_json) ?? parseJson<ResumeProfile>(row.profile_json);
   return {
+    analysis: current ? scoreResume(current) : null,
     resume: toPublicResume(row),
     profile: parseJson<ResumeProfile>(row.profile_json),
     tips: parseJson<ResumeTip[]>(row.tips_json) ?? [],
