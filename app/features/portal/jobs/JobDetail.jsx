@@ -14,6 +14,7 @@ import {
 } from "@/app/lib/job-url";
 import { Link, useNavigate } from "../shared/navigation/router";
 import SaveJobButton from "./SaveJobButton.jsx";
+import ShareJobButton from "./ShareJobButton.jsx";
 import "../styles/jobs/JobDetail.css";
 
 function JobDetail({
@@ -286,7 +287,10 @@ function JobDetail({
             </div>
           </div>
         </div>
-        <SaveJobButton job={job} />
+        <div className="jd-header-actions">
+          <SaveJobButton job={job} />
+          <ShareJobButton job={job} />
+        </div>
       </div>
 
       <div className="jd-tags">
