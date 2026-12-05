@@ -39,6 +39,9 @@ export function ResumeStatus() {
           {resume.confirmedAt ? "Revisar perfil (confirmado)" : "Revisar e confirmar o perfil"}
         </Link>
       )}
+      {resume?.status === "completed" && (
+        <Link className="vn-link" href="/dashboard/compare-resume">Comparar com uma vaga</Link>
+      )}
       {resume?.status === "failed" && resume.canRetry && (
         <Button size="sm" onClick={() => void retry()} disabled={isLoading}>
           Tentar de novo
