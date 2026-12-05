@@ -74,3 +74,6 @@ dist-ssr
 *.pfx
 id_rsa
 id_ed25519
+
+# Curriculos enviados (privados)
+/storage/

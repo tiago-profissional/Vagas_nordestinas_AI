@@ -1,0 +1,53 @@
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 880px;
+}
+
+.review label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.review input,
+.review textarea {
+  padding: 8px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.review__grid,
+.review__change {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.review fieldset,
+.review__item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+}
+
+.review label.review__check {
+  flex-direction: row;
+  align-items: center;
+}
+
+.review__change h3 {
+  grid-column: 1 / -1;
+}
+
+.review__change p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
