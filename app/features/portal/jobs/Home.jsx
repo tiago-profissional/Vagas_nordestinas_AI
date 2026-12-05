@@ -1,9 +1,17 @@
-import { useParams } from "../shared/navigation/router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "../shared/navigation/router";
 import { useEffect, useMemo, useState } from "react";
 
 import JobList from "./JobList.jsx";
 import Headers from "../shared/Headers.jsx";
 import SearchBar from "./SearchBar.jsx";
+import AdvancedFilters, { SortSelect } from "./AdvancedFilters.jsx";
+import {
+  EMPTY_JOB_FILTERS,
+  filterJobsLocally,
+  hasActiveJobFilters,
+  jobFiltersToQuery,
+  parseJobFilters,
+} from "@/app/lib/job-filters";
 import JobDetail from "./JobDetail.jsx";
 import Footer from "../shared/Footer";
 import TermsConsentModal from "../legal/TermsConsentModal";
@@ -13,15 +21,38 @@ import "../styles/jobs/Home.css";
 
 export default function Home({ loadJobs }) {
   const { id } = useParams();
-  const [searchText, setSearchText] = useState("");
-  const [location, setLocation] = useState("");
-  const [onlyRemote, setOnlyRemote] = useState(false);
-  const [employmentType, setEmploymentType] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [searchParams] = useSearchParams();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  // A URL guarda a busca (card #76): dá para compartilhar e usar o "voltar".
+  const urlQuery = jobFiltersToQuery(parseJobFilters(searchParams)).toString();
+  const [filters, setFilters] = useState(() => parseJobFilters(searchParams));
+  const [seenQuery, setSeenQuery] = useState(urlQuery);
+  const [pushedQuery, setPushedQuery] = useState(urlQuery);
+  if (urlQuery !== seenQuery) {
+    setSeenQuery(urlQuery);
+    // Mudança que não saiu desta tela (botão voltar, link): a URL manda.
+    if (urlQuery !== pushedQuery) {
+      setPushedQuery(urlQuery);
+      setFilters(parseJobFilters(searchParams));
+    }
+  }
+  const filtersQuery = jobFiltersToQuery(filters).toString();
   const [jobListing, setJobListing] = useState(null);
   const [loadingJobs, setLoadingJobs] = useState(true);
   const [errorJobs, setErrorJobs] = useState(null);
   const [detailOpen, setDetailOpen] = useState(false);
+
+  useEffect(() => {
+    if (filtersQuery === urlQuery) return undefined;
+    const timeout = setTimeout(() => {
+      setPushedQuery(filtersQuery);
+      navigate(filtersQuery ? `${pathname}?${filtersQuery}` : pathname, { scroll: false });
+    }, 600);
+    return () => clearTimeout(timeout);
+    // urlQuery fica fora: quem dispara a gravação é a mudança nos filtros.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtersQuery, pathname, navigate]);
   const [jobDetail, setJobDetail] = useState({
     id: null,
     job: null,
@@ -37,11 +68,7 @@ export default function Home({ loadJobs }) {
       setErrorJobs(null);
       loadJobs({
         signal: controller.signal,
-        page: currentPage,
-        search: searchText,
-        location,
-        remote: onlyRemote,
-        employmentType,
+        filters: parseJobFilters(new URLSearchParams(filtersQuery)),
       })
         .then((listing) => {
           if (!controller.signal.aborted) setJobListing(listing);
@@ -60,11 +87,14 @@ export default function Home({ loadJobs }) {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [loadJobs, currentPage, searchText, location, onlyRemote, employmentType]);
+  }, [loadJobs, filtersQuery]);
 
-  function updateFilter(setter, value) {
-    setter(value);
-    setCurrentPage(1);
+  function setFilter(key, value) {
+    setFilters((current) => ({ ...current, [key]: value, page: 1 }));
+  }
+
+  function clearFilters() {
+    setFilters((current) => ({ ...EMPTY_JOB_FILTERS, sort: current.sort }));
   }
 
   function closeDetail() {
@@ -125,60 +155,29 @@ export default function Home({ loadJobs }) {
     return () => controller.abort();
   }, [id]);
 
-  const jobsArray = Array.isArray(jobListing?.jobs) ? jobListing.jobs : [];
-
   function handleSelect(job) {
     if (!job?.id) return;
     setDetailOpen(true);
   }
 
-  function normalizeText(value) {
-    return String(value || "").trim().toLowerCase();
-  }
-
-  function normalizeWorkMode(value) {
-    const mode = normalizeText(value);
-    if (mode === "remote" || mode === "remoto") return "remote";
-    if (["hybrid", "híbrido", "hibrido"].includes(mode)) return "hybrid";
-    if (["onsite", "on-site", "presencial"].includes(mode)) return "onsite";
-    return mode;
-  }
-
-  function normalizeEmploymentType(value) {
-    const type = normalizeText(value);
-    if (["full-time", "full_time", "tempo integral"].includes(type)) return "full_time";
-    if (["part-time", "part_time", "meio período", "meio periodo"].includes(type)) return "part_time";
-    if (["internship", "estágio", "estagio"].includes(type)) return "internship";
-    return type === "pj" ? "pj" : type;
-  }
-
-  const hasSearchFilters =
-    searchText.trim() !== "" || location.trim() !== "" || onlyRemote || employmentType !== "";
+  const hasSearchFilters = hasActiveJobFilters(filters);
 
   const filteredJobs = useMemo(() => {
-    if (jobListing?.databasePaginated) return jobsArray;
+    const listed = Array.isArray(jobListing?.jobs) ? jobListing.jobs : [];
+    if (jobListing?.databasePaginated) return listed;
+    // Fonte alternativa (sem banco): os mesmos filtros, aqui no navegador.
+    return filterJobsLocally(listed, parseJobFilters(new URLSearchParams(filtersQuery)));
+  }, [jobListing, filtersQuery]);
 
-    return jobsArray.filter((job) => {
-      const title = normalizeText(job.title);
-      const company = normalizeText(job.company);
-      const city = normalizeText(job.city);
-      const state = normalizeText(job.state);
-      const search = normalizeText(searchText);
-      const searchLocation = normalizeText(location);
-      const workMode = normalizeWorkMode(job.work_mode || job.work_model || job.modality);
-      const jobType = normalizeEmploymentType(job.employment_type || job.contractType || job.type);
-      const matchSearch = !search || title.includes(search) || company.includes(search);
-      const matchLocation =
-        !searchLocation ||
-        city.includes(searchLocation) ||
-        state.includes(searchLocation) ||
-        `${city} ${state}`.includes(searchLocation);
-      const matchRemote = !onlyRemote || workMode === "remote";
-      const matchType = !employmentType || jobType === normalizeEmploymentType(employmentType);
-      return matchSearch && matchLocation && matchRemote && matchType;
-    });
-  }, [jobsArray, jobListing?.databasePaginated, searchText, location, onlyRemote, employmentType]);
-
+  const facets = useMemo(() => {
+    if (jobListing?.facets) return jobListing.facets;
+    const listed = Array.isArray(jobListing?.jobs) ? jobListing.jobs : [];
+    return {
+      salary: listed.some((job) => Number(job.salary_max ?? job.salary_min) > 0),
+      sources: [...new Set(listed.map((job) => job.source).filter(Boolean))],
+    };
+  }, [jobListing]);
+  const resultCount = jobListing?.databasePaginated ? jobListing.totalCount : filteredJobs.length;
   const noSearchResults = hasSearchFilters && filteredJobs.length === 0;
   const totalPages = jobListing?.databasePaginated
     ? jobListing.totalPages
@@ -232,15 +231,30 @@ export default function Home({ loadJobs }) {
           )}
           <section className="search-area">
             <SearchBar
-              searchText={searchText}
-              setSearchText={(value) => updateFilter(setSearchText, value)}
-              location={location}
-              setLocation={(value) => updateFilter(setLocation, value)}
-              onlyRemote={onlyRemote}
-              setOnlyRemote={(value) => updateFilter(setOnlyRemote, value)}
-              employmentType={employmentType}
-              setEmploymentType={(value) => updateFilter(setEmploymentType, value)}
+              searchText={filters.search}
+              setSearchText={(value) => setFilter("search", value)}
+              location={filters.location}
+              setLocation={(value) => setFilter("location", value)}
+              onlyRemote={filters.mode === "remote"}
+              setOnlyRemote={(value) => setFilter("mode", value ? "remote" : "")}
+              employmentType={filters.employmentType}
+              setEmploymentType={(value) => setFilter("employmentType", value)}
+              onClearAll={clearFilters}
+              extraFilters={<AdvancedFilters filters={filters} setFilter={setFilter} facets={facets} />}
             />
+            <details className="job-filters">
+              <summary>Mais filtros</summary>
+              <AdvancedFilters filters={filters} setFilter={setFilter} facets={facets} />
+              <button type="button" className="job-filters__clear" onClick={clearFilters}>
+                Limpar filtros
+              </button>
+            </details>
+            <div className="job-results-bar">
+              <p role="status">
+                {resultCount === 1 ? "1 vaga encontrada" : `${resultCount ?? 0} vagas encontradas`}
+              </p>
+              <SortSelect value={filters.sort} onChange={(value) => setFilter("sort", value)} salary={facets.salary} />
+            </div>
           </section>
           <main className="layout">
             <aside className="job-list">
@@ -249,9 +263,10 @@ export default function Home({ loadJobs }) {
                 selectedJobId={selectedJob?.id}
                 onSelect={handleSelect}
                 noSearchResults={noSearchResults}
-                currentPage={currentPage}
+                currentPage={filters.page}
                 totalPages={totalPages}
-                onPageChange={setCurrentPage}
+                onPageChange={(page) => setFilters((current) => ({ ...current, page }))}
+                linkQuery={filtersQuery}
                 serverPaginated={Boolean(jobListing?.databasePaginated)}
               />
             </aside>

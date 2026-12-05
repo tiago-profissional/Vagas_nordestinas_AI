@@ -14,7 +14,10 @@ const PORTAL_PREFIX = "/portal";
 function withPortalPrefix(path: string) {
   if (!path.startsWith("/") || path.startsWith("//")) return path;
   if (path === PORTAL_PREFIX || path.startsWith(`${PORTAL_PREFIX}/`)) return path;
-  return path === "/" ? PORTAL_PREFIX : `${PORTAL_PREFIX}${path}`;
+  // "/" e "/?busca" viram "/portal" e "/portal?busca".
+  return path === "/" || path.startsWith("/?")
+    ? `${PORTAL_PREFIX}${path.slice(1)}`
+    : `${PORTAL_PREFIX}${path}`;
 }
 
 type LinkProps = Omit<ComponentProps<typeof NextLink>, "href"> & {
@@ -50,7 +53,7 @@ export function useNavigate() {
   const router = useRouter();
 
   return useCallback(
-    (destination: string | number, options?: { replace?: boolean }) => {
+    (destination: string | number, options?: { replace?: boolean; scroll?: boolean }) => {
       if (typeof destination === "number") {
         router.back();
         return;
@@ -58,9 +61,9 @@ export function useNavigate() {
 
       const path = withPortalPrefix(destination);
       if (options?.replace) {
-        router.replace(path);
+        router.replace(path, { scroll: options.scroll ?? true });
       } else {
-        router.push(path);
+        router.push(path, { scroll: options?.scroll ?? true });
       }
     },
     [router],

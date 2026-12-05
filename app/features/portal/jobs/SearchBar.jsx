@@ -34,6 +34,8 @@ function SearchBar({
   setOnlyRemote,
   employmentType,
   setEmploymentType,
+  onClearAll,
+  extraFilters,
 }) {
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -51,6 +53,7 @@ function SearchBar({
     setLocation("");
     setOnlyRemote(false);
     setEmploymentType("");
+    onClearAll?.();
   }
 
   useEffect(() => {
@@ -351,6 +354,8 @@ function SearchBar({
                   <span>Tempo integral</span>
                 </label>
               </div>
+
+              {extraFilters}
             </div>
 
             <div className="jobs-filter-modal__footer">

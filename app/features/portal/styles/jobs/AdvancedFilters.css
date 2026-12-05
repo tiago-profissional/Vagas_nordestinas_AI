@@ -1,0 +1,68 @@
+.job-filters {
+  margin-top: var(--espaco-4);
+}
+
+.job-filters summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--cor-titulo);
+}
+
+.job-filters__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--espaco-4);
+  padding-block: var(--espaco-4);
+}
+
+.job-filters__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--cor-titulo);
+}
+
+.job-filters__field select,
+.job-filters__field input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.job-filters__field option {
+  color: #111;
+}
+
+.job-filters__clear {
+  padding: 8px 14px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.job-results-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--espaco-4);
+  padding-block: var(--espaco-4);
+}
+
+.job-results-bar .job-filters__field {
+  min-width: 180px;
+}
+
+/* No celular os filtros ficam no popup da barra de busca. */
+@media (max-width: 600px) {
+  .job-filters {
+    display: none;
+  }
+}

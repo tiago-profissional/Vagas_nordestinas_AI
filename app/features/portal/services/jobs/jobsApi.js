@@ -3,6 +3,7 @@ import {
   fetchGithubJobs,
   fetchScraperJobById,
 } from "./githubJobsApi.js";
+import { jobFiltersToQuery } from "@/app/lib/job-filters";
 import { resolveJobUrl } from "@/app/lib/job-url";
 
 function waitBeforeRetry(signal) {
@@ -26,15 +27,8 @@ function waitBeforeRetry(signal) {
 }
 
 async function fetchDatabaseJobs(options = {}) {
-  const params = new URLSearchParams({
-    page: String(options.page || 1),
-  });
-  if (options.search?.trim()) params.set("search", options.search.trim());
-  if (options.location?.trim()) params.set("location", options.location.trim());
-  if (options.remote) params.set("remote", "true");
-  if (options.employmentType) {
-    params.set("employmentType", options.employmentType);
-  }
+  const params = jobFiltersToQuery(options.filters ?? {});
+  params.set("page", String(options.filters?.page || 1));
 
   let response;
   for (let attempt = 1; attempt <= 2; attempt += 1) {

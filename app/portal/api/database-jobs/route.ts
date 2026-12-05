@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { RowDataPacket } from "mysql2/promise";
 
 import { getJobsPool as getPool } from "../../../lib/jobs-db";
+import { buildJobsQuery, parseJobFilters } from "@/app/lib/job-filters";
 
 type ScraperJobRow = RowDataPacket & {
   id: number;
@@ -18,6 +19,8 @@ type ScraperJobRow = RowDataPacket & {
   seniority?: string | null;
   published_at?: Date | string | null;
   fetched_at?: Date | string;
+  salary_min?: number | string | null;
+  salary_max?: number | string | null;
 };
 
 const JOBS_PAGE_SIZE = 30;
@@ -32,8 +35,8 @@ function toPortalJob(row: ScraperJobRow) {
     city: row.city || "",
     state: row.state || "",
     location: location || row.work_mode || "Local não informado",
-    salary_min: null,
-    salary_max: null,
+    salary_min: Number(row.salary_min) || null,
+    salary_max: Number(row.salary_max) || null,
     employment_type: row.employment_type || "",
     work_mode: row.work_mode || "",
     seniority: row.seniority || "",
@@ -54,9 +57,34 @@ function getJobSelect() {
           FROM jobs`;
 }
 
-function getJobCardSelect() {
-  return `SELECT id, title, company, work_mode, employment_type, city, state
+function getJobCardSelect(salary: boolean) {
+  return `SELECT id, title, company, work_mode, seniority, employment_type, city, state,
+                 source, published_at, fetched_at${salary ? ", salary_min, salary_max" : ""}
           FROM jobs`;
+}
+
+type JobFacets = { salary: boolean; sources: string[] };
+const FACETS_TTL_MS = 5 * 60 * 1000;
+let facetsCache: { at: number; value: JobFacets } | null = null;
+
+// O que a tabela jobs oferece para filtrar: só mostramos salário se o banco
+// tiver as colunas, e as fontes são as que realmente existem.
+async function getFacets(pool: Pool): Promise<JobFacets> {
+  if (facetsCache && Date.now() - facetsCache.at < FACETS_TTL_MS) return facetsCache.value;
+  const [columns] = await pool.query<(RowDataPacket & { total: number })[]>(
+    `SELECT COUNT(*) AS total FROM information_schema.columns
+     WHERE table_schema = DATABASE() AND table_name = 'jobs'
+       AND column_name IN ('salary_min', 'salary_max')`,
+  );
+  const [sources] = await pool.query<(RowDataPacket & { source: string })[]>(
+    "SELECT DISTINCT source FROM jobs WHERE source IS NOT NULL AND TRIM(source) <> '' ORDER BY source LIMIT 30",
+  );
+  const value = {
+    salary: Number(columns[0]?.total) === 2,
+    sources: sources.map((row) => String(row.source)),
+  };
+  facetsCache = { at: Date.now(), value };
+  return value;
 }
 
 export async function GET(request: Request) {
@@ -85,81 +113,34 @@ export async function GET(request: Request) {
         configured: true,
         jobs: rows.map(toPortalJob),
       });
-    } else {
-      const requestedPage = Number(searchParams.get("page") || 1);
-      if (!Number.isSafeInteger(requestedPage) || requestedPage < 1) {
-        return NextResponse.json({ error: "Página inválida." }, { status: 400 });
-      }
-
-      const offset = (requestedPage - 1) * JOBS_PAGE_SIZE;
-      if (!Number.isSafeInteger(offset)) {
-        return NextResponse.json({ error: "Página inválida." }, { status: 400 });
-      }
-
-      const conditions = [
-        "title IS NOT NULL",
-        "TRIM(title) <> ''",
-      ];
-      const parameters: (string | number)[] = [];
-      const search = searchParams.get("search")?.trim();
-      const location = searchParams.get("location")?.trim();
-      const remoteOnly = searchParams.get("remote") === "true";
-      const employmentType = searchParams.get("employmentType");
-
-      if (search) {
-        conditions.push("(title LIKE ? OR company LIKE ?)");
-        parameters.push(`%${search}%`, `%${search}%`);
-      }
-      if (location) {
-        conditions.push("(city LIKE ? OR state LIKE ?)");
-        parameters.push(`%${location}%`, `%${location}%`);
-      }
-      if (remoteOnly) {
-        conditions.push("LOWER(TRIM(work_mode)) IN ('remote', 'remoto')");
-      }
-      if (employmentType === "full_time") {
-        conditions.push(
-          "LOWER(TRIM(employment_type)) IN ('full_time', 'full-time', 'tempo integral')",
-        );
-      } else if (employmentType === "part_time") {
-        conditions.push(
-          "LOWER(TRIM(employment_type)) IN ('part_time', 'part-time', 'meio período', 'meio periodo')",
-        );
-      } else if (employmentType) {
-        return NextResponse.json(
-          { error: "Tipo de contratação inválido." },
-          { status: 400 },
-        );
-      }
-
-      const whereClause = `WHERE ${conditions.join(" AND ")}`;
-      const [countRows] = await pool.query<(RowDataPacket & { totalCount: number })[]>(
-        `SELECT COUNT(*) AS totalCount FROM jobs ${whereClause}`,
-        parameters,
-      );
-      const totalCount = Number(countRows[0]?.totalCount || 0);
-      const [result] = await pool.query<ScraperJobRow[]>(
-        `${getJobCardSelect()} ${whereClause}
-         ORDER BY id DESC
-         LIMIT ${JOBS_PAGE_SIZE} OFFSET ?`,
-        [...parameters, offset],
-      );
-      rows = result;
-
-      return NextResponse.json({
-        configured: true,
-        jobs: rows.map(toPortalJob),
-        page: requestedPage,
-        pageSize: JOBS_PAGE_SIZE,
-        totalCount,
-        totalPages: Math.ceil(totalCount / JOBS_PAGE_SIZE),
-        databasePaginated: true,
-      });
     }
+
+    // Valores inválidos na URL são ignorados (card #76).
+    const filters = parseJobFilters(searchParams);
+    const offset = (filters.page - 1) * JOBS_PAGE_SIZE;
+    const facets = await getFacets(pool);
+    const query = buildJobsQuery(filters, { salary: facets.salary });
+    const [countRows] = await pool.query<(RowDataPacket & { totalCount: number })[]>(
+      `SELECT COUNT(*) AS totalCount FROM jobs ${query.where}`,
+      query.params,
+    );
+    const totalCount = Number(countRows[0]?.totalCount || 0);
+    [rows] = await pool.query<ScraperJobRow[]>(
+      `${getJobCardSelect(facets.salary)} ${query.where}
+       ORDER BY ${query.orderBy}
+       LIMIT ${JOBS_PAGE_SIZE} OFFSET ?`,
+      [...query.params, ...query.orderParams, offset],
+    );
 
     return NextResponse.json({
       configured: true,
       jobs: rows.map(toPortalJob),
+      page: filters.page,
+      pageSize: JOBS_PAGE_SIZE,
+      totalCount,
+      totalPages: Math.ceil(totalCount / JOBS_PAGE_SIZE),
+      databasePaginated: true,
+      facets,
     });
   } catch (error) {
     console.error(
