@@ -57,7 +57,14 @@ function check(group, name, ok, detail = "") {
   results.push({ group, name, ok, detail });
 }
 
-const LEAK = /(stack|at Object\.|at async|node_modules|ER_[A-Z_]+|SQLSTATE|mysql2?|ECONNREFUSED|[A-Z]:\\\\|\/home\/|\/Users\/|Cannot read prop)/i;
+// Sinais de vazamento de detalhe interno (stack trace, erro de banco, caminho do servidor).
+// Sem maiúsculas/minúsculas: marcadores que não aparecem em texto comum.
+const LEAK_I = /("stack"\s*:|\bat (?:async )?[\w$.<>]+ \(|at Object\.|node_modules|SQLSTATE|sqlMessage|ECONNREFUSED|error in your SQL syntax|\/home\/|\/Users\/|Cannot read prop)/i;
+// Com maiúsculas: códigos do MySQL (ER_PARSE_ERROR) e caminhos do Windows (C:\…).
+// Antes, com /i, "ER_" casava com classes CSS como "vne-header__logo" e "stack"/"mysql"
+// com o texto das vagas ("Full Stack", skill "MySQL"), gerando falso positivo.
+const LEAK_CS = /(\bER_[A-Z][A-Z_]+\b|\b[A-Z]:\\{1,2}[A-Za-z])/;
+const LEAK = { test: (body) => LEAK_I.test(body) || LEAK_CS.test(body) };
 const SECRET_FILES = [
   "/.env", "/.env.local", "/.git/config", "/.git/HEAD", "/package.json",
   "/next.config.ts", "/tsconfig.json", "/db.json", "/.gitignore",
