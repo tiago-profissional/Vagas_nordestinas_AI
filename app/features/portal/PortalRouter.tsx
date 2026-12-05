@@ -16,6 +16,7 @@ import ForgotPassword from "./auth/ForgotPassword.jsx";
 import Home from "./jobs/Home.jsx";
 import Login from "./auth/Login.jsx";
 import MinhasCandidaturas from "./profile/applications/MyApplications.jsx";
+import MeusChamados from "./support/my-tickets/MyTickets.jsx";
 import NotFound from "./shared/NotFound.jsx";
 import Profile from "./profile/Profile.jsx";
 import RelatarProblema from "./support/relatar-problema/RelatarProblema";
@@ -151,6 +152,9 @@ export default function PortalRouter() {
     protectedRoute = true;
     requiredRoles = ["admin"];
     page = <AdminUsers />;
+  } else if (/^\/meus-chamados(\/\d+)?$/.test(pathname)) {
+    protectedRoute = true;
+    page = <MeusChamados ticketId={pathname.split("/")[2]} />;
   } else if (pathname === "/tickets") {
     protectedRoute = true;
     requiredRoles = ["admin"];
