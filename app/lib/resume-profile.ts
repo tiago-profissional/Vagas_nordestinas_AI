@@ -214,3 +214,44 @@ export function extractProfileFromText(text: string): ResumeProfile | null {
   const hasSomething = profile.email || profile.skills.length || profile.experience.length || profile.education.length;
   return hasSomething ? profile : null;
 }
+
+// ---------------------------------------------------------------- card #59
+
+export const PROFILE_LABELS: Record<keyof ResumeProfile, string> = {
+  name: "Nome", email: "E-mail", phone: "Telefone", location: "Cidade/estado", summary: "Resumo",
+  totalExperience: "Tempo total de experiência", skills: "Habilidades", languages: "Idiomas",
+  experience: "Experiências", education: "Formação", projects: "Projetos",
+};
+
+/** Texto legível de um campo, para mostrar antes e depois. */
+export function describeField(profile: ResumeProfile, key: keyof ResumeProfile): string {
+  if (key === "skills" || key === "languages") return profile[key].join(", ");
+  if (key === "experience") {
+    return profile.experience
+      .map((e) => [[e.title, e.company, e.period, e.current ? "atual" : ""].filter(Boolean).join(" · "), e.description].filter(Boolean).join("\n"))
+      .join("\n\n");
+  }
+  if (key === "education") return profile.education.map((e) => [e.course, e.institution, e.period].filter(Boolean).join(" · ")).join("\n");
+  if (key === "projects") return profile.projects.map((p) => [p.name, p.description].filter(Boolean).join(": ")).join("\n");
+  return profile[key];
+}
+
+export type ProfileChange = { field: keyof ResumeProfile; label: string; before: string; after: string };
+
+export function diffProfiles(before: ResumeProfile, after: ResumeProfile): ProfileChange[] {
+  return (Object.keys(PROFILE_LABELS) as (keyof ResumeProfile)[])
+    .map((field) => ({ field, label: PROFILE_LABELS[field], before: describeField(before, field), after: describeField(after, field) }))
+    .filter((change) => change.before !== change.after);
+}
+
+/** Corpo do PATCH de confirmação. Sem `confirm: true` nada é gravado. */
+export function validateConfirmation(body: unknown): { profile: ResumeProfile; revision: number } | { error: string } {
+  if (!isRecord(body)) return { error: "Corpo JSON inválido." };
+  if (body.confirm !== true) return { error: "Confirme o perfil para salvar." };
+  if (!Number.isInteger(body.revision) || (body.revision as number) < 0) return { error: "Informe a revisão do perfil." };
+  const profile = normalizeProfile(body.profile);
+  if (!profile) return { error: "Algum campo está em formato inválido ou grande demais." };
+  if (!profile.name) return { error: "Informe o nome antes de confirmar." };
+  if (profile.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email)) return { error: "E-mail inválido." };
+  return { profile, revision: body.revision as number };
+}
