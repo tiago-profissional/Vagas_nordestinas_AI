@@ -283,3 +283,11 @@ export async function listResumeFileNames(userId: number) {
     throw error;
   }
 }
+
+/** Perfil em uso de uma versão pronta: o confirmado ou, sem ele, o extraído. */
+export async function getEffectiveProfile(userId: number, id: number) {
+  const row = await getResume(userId, id);
+  const profile = parseJson<ResumeProfile>(row.confirmed_json) ?? parseJson<ResumeProfile>(row.profile_json);
+  if (row.status !== "completed" || !profile) throw new ResumeError("O currículo ainda não terminou de ser processado.", 409);
+  return { row, profile };
+}
