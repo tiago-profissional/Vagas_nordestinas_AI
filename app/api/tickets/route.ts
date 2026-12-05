@@ -3,6 +3,7 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { NextResponse } from "next/server";
 
 import { getAuthPool } from "../../lib/auth";
+import { consumeRateLimit } from "../../lib/rate-limit";
 import {
   requireTicketAdmin,
   requireTicketUser,
@@ -83,6 +84,13 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const user = await requireTicketUser(request);
+    const rate = consumeRateLimit(`ticket:${user.id}`, 5, 60 * 60 * 1000);
+    if (!rate.allowed) {
+      throw new TicketsApiError(
+        "Muitos chamados em pouco tempo. Tente novamente mais tarde.",
+        429,
+      );
+    }
     let body: unknown;
     try {
       body = await request.json();
