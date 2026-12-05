@@ -434,3 +434,55 @@ export async function removeSavedJobApi(id) {
     method: "DELETE",
   });
 }
+// ---- Reportar vaga (card #54) ----
+
+async function jobReportsRequest(query = "", options = {}) {
+  const { method = "GET", body, signal } = options;
+  const response = await fetch(`/api/job-reports${query}`, {
+    method,
+    headers: {
+      Accept: "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal,
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(data?.message || "Não foi possível concluir o report.");
+    error.status = response.status;
+    error.report = data?.report || null;
+    throw error;
+  }
+  return data;
+}
+
+/** Report que o usuário já fez para esta vaga (ou null). */
+export async function fetchMyJobReportApi(job, options = {}) {
+  const params = new URLSearchParams({
+    job_source: getApplicationSource(job),
+    job_id: String(job.id),
+  });
+  const data = await jobReportsRequest(`?${params}`, options);
+  return data?.report || null;
+}
+
+export async function reportJobApi(job, reason, details) {
+  const data = await jobReportsRequest("", {
+    method: "POST",
+    body: {
+      job_id: String(job.id),
+      job_source: getApplicationSource(job),
+      job_title: String(job.title || "Vaga sem título"),
+      company: String(job.company || job.posted_by || job.postedBy || "Empresa não informada"),
+      location: getApplicationLocation(job),
+      apply_url: getApplicationUrl(job),
+      reason,
+      details,
+    },
+  });
+  if (!data?.report) throw new Error("A API não retornou o report.");
+  return data.report;
+}
