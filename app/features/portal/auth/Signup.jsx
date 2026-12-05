@@ -7,6 +7,7 @@ import {
 } from "../services/auth/authApi.js";
 import { updateUserProfile } from "../services/profile/profileApi.js";
 import Headers from "../shared/Headers.jsx";
+import SocialLogin from "./SocialLogin.jsx";
 import "../styles/auth/Signup.css";
 
 const initialAdditionalInfo = {
@@ -361,6 +362,8 @@ function Signup({ onSignup }) {
             {loading ? "Aguarde..." : step === 1 ? "Continuar" : "Cadastrar"}
           </button>
         </div>
+
+        <SocialLogin />
 
         <p className="auth-bottom-text">
           Já tem uma conta?{" "}
