@@ -15,6 +15,7 @@ import Headers from "./shared/Headers.jsx";
 import ForgotPassword from "./auth/ForgotPassword.jsx";
 import Home from "./jobs/Home.jsx";
 import Login from "./auth/Login.jsx";
+import AlertsPrivacy from "./profile/alerts/AlertsPrivacy.jsx";
 import MinhasCandidaturas from "./profile/applications/MyApplications.jsx";
 import JobHistory from "./profile/history/JobHistory.jsx";
 import NotFound from "./shared/NotFound.jsx";
@@ -114,6 +115,9 @@ export default function PortalRouter() {
   } else if (pathname === "/historico") {
     protectedRoute = true;
     page = <JobHistory />;
+  } else if (pathname === "/alertas") {
+    protectedRoute = true;
+    page = <AlertsPrivacy />;
   } else if (pathname === "/ai-resume") {
     page = <AiResume />;
   } else if (pathname === "/about") {

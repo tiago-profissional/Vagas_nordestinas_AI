@@ -435,3 +435,25 @@ export async function setConsentApi(type, granted) {
   );
   return data.consents;
 }
+
+// ---- Alertas de vagas (card #57) ----
+
+export async function fetchJobAlertsApi(options = {}) {
+  const data = await portalJsonRequest("/api/job-alerts", options, "Não foi possível carregar os alertas.");
+  if (!Array.isArray(data?.alerts)) throw new Error("A API retornou uma lista de alertas inválida.");
+  return data.alerts;
+}
+
+export async function createJobAlertApi(alert) {
+  const data = await portalJsonRequest("/api/job-alerts", { method: "POST", body: alert }, "Não foi possível criar o alerta.");
+  return data.alert;
+}
+
+export async function updateJobAlertApi(id, changes) {
+  const data = await portalJsonRequest(`/api/job-alerts/${encodeURIComponent(String(id))}`, { method: "PATCH", body: changes }, "Não foi possível atualizar o alerta.");
+  return data.alert;
+}
+
+export async function deleteJobAlertApi(id) {
+  return portalJsonRequest(`/api/job-alerts/${encodeURIComponent(String(id))}`, { method: "DELETE" }, "Não foi possível excluir o alerta.");
+}
