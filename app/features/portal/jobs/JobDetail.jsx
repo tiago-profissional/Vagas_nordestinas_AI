@@ -13,6 +13,7 @@ import {
   resolveJobUrl,
 } from "@/app/lib/job-url";
 import { Link, useNavigate } from "../shared/navigation/router";
+import SaveJobButton from "./SaveJobButton.jsx";
 import "../styles/jobs/JobDetail.css";
 
 function JobDetail({
@@ -285,6 +286,7 @@ function JobDetail({
             </div>
           </div>
         </div>
+        <SaveJobButton job={job} />
       </div>
 
       <div className="jd-tags">
