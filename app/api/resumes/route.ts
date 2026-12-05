@@ -2,7 +2,7 @@ import { after, NextResponse } from "next/server";
 
 import { MAX_CV_BODY_SIZE, readBodyWithLimit } from "../../lib/cv-upload-guards";
 import { checkResumeFile } from "../../lib/resume-files";
-import { createResume, getResume, listResumes, noStore, processResume, requireResumeUser, ResumeError, resumeErrorResponse, resumeLimit, toPublicResume } from "../../lib/resumes";
+import { createResume, deleteAllResumes, getResume, listResumes, noStore, processResume, requireConfirmation, requireResumeUser, ResumeError, resumeErrorResponse, resumeLimit, toPublicResume } from "../../lib/resumes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,6 +40,19 @@ export async function POST(request: Request) {
     const row = await getResume(user.id, id);
     after(() => processResume(id));
     return NextResponse.json({ resume: toPublicResume(row) }, { status: 202, headers: noStore });
+  } catch (error) {
+    return resumeErrorResponse(error);
+  }
+}
+
+/** Excluir tudo: pede a palavra EXCLUIR para não acontecer sem querer. */
+export async function DELETE(request: Request) {
+  try {
+    const user = await requireResumeUser(request);
+    const limited = resumeLimit(user.id, "delete", 30, 60 * 60 * 1000);
+    if (limited) return limited;
+    await requireConfirmation(request);
+    return NextResponse.json({ deleted: await deleteAllResumes(user.id) }, { headers: noStore });
   } catch (error) {
     return resumeErrorResponse(error);
   }

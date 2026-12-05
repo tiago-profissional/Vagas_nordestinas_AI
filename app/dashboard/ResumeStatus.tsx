@@ -42,6 +42,9 @@ export function ResumeStatus() {
       {resume?.status === "completed" && (
         <Link className="vn-link" href="/dashboard/compare-resume">Comparar com uma vaga</Link>
       )}
+      {resume && (
+        <Link className="vn-link" href="/dashboard/versions">Gerenciar versões e excluir</Link>
+      )}
       {resume?.status === "failed" && resume.canRetry && (
         <Button size="sm" onClick={() => void retry()} disabled={isLoading}>
           Tentar de novo

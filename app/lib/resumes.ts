@@ -270,14 +270,14 @@ export async function retryResume(userId: number, id: number) {
   if (result.affectedRows !== 1) throw new ResumeError("O currículo já está sendo processado.", 409);
 }
 
-/** Nomes dos arquivos de um usuário (para apagar do disco junto com a conta). */
-export async function listResumeFileNames(userId: number) {
+/** Arquivos de um usuário (para apagar do disco junto com a conta). */
+export async function listResumeFiles(userId: number) {
   try {
-    const [rows] = await getAuthPool().execute<(RowDataPacket & { stored_name: string })[]>(
-      "SELECT stored_name FROM portal_resumes WHERE user_id = ?",
+    const [rows] = await getAuthPool().execute<(RowDataPacket & { stored_name: string; version: number })[]>(
+      "SELECT stored_name, version FROM portal_resumes WHERE user_id = ?",
       [userId],
     );
-    return rows.map((row) => row.stored_name);
+    return rows.map((row) => ({ storedName: row.stored_name, version: row.version }));
   } catch (error) {
     if (typeof error === "object" && error && "code" in error && error.code === "ER_NO_SUCH_TABLE") return [];
     throw error;
@@ -290,4 +290,60 @@ export async function getEffectiveProfile(userId: number, id: number) {
   const profile = parseJson<ResumeProfile>(row.confirmed_json) ?? parseJson<ResumeProfile>(row.profile_json);
   if (row.status !== "completed" || !profile) throw new ResumeError("O currículo ainda não terminou de ser processado.", 409);
   return { row, profile };
+}
+
+// ---------------------------------------------------------------- card #81
+
+export const DELETE_WORD = "EXCLUIR";
+
+export async function requireConfirmation(request: Request) {
+  const body = await request.json().catch(() => null);
+  if (body?.confirm !== DELETE_WORD) throw new ResumeError(`Para excluir, envie a confirmação "${DELETE_WORD}".`, 422);
+}
+
+async function audit(userId: number, version: number, action: "deleted" | "restored" | "account_deleted") {
+  await getAuthPool().execute("INSERT INTO portal_resume_audit (user_id, resume_version, action) VALUES (?, ?, ?)", [userId, version, action]);
+}
+
+/** Apaga de verdade: arquivo, texto lido, perfis. Fica só número e data. */
+async function destroy(row: ResumeRow) {
+  await removeResumeFile(row.stored_name);
+  const [result] = await getAuthPool().execute<ResultSetHeader>("DELETE FROM portal_resumes WHERE id = ? AND user_id = ?", [row.id, row.user_id]);
+  if (result.affectedRows === 1) await audit(row.user_id, row.version, "deleted");
+}
+
+export async function deleteResume(userId: number, id: number) {
+  await destroy(await getResume(userId, id));
+}
+
+export async function deleteAllResumes(userId: number) {
+  const rows = await listResumes(userId);
+  for (const row of rows) await destroy(row);
+  return rows.length;
+}
+
+/** Restaurar cria uma versão nova igual à antiga; o histórico não é reescrito. */
+export async function restoreResume(userId: number, id: number) {
+  const old = await getResume(userId, id);
+  if (old.status !== "completed") throw new ResumeError("Só é possível restaurar uma versão processada.", 409);
+  const bytes = await readResumeFile(old.stored_name);
+  if (!bytes) throw new ResumeError("O arquivo dessa versão não foi encontrado.", 409);
+  const newId = await createResume(userId, old.original_name, bytes, old.file_kind);
+  await getAuthPool().execute(
+    `UPDATE portal_resumes SET status = 'completed', extracted_text = ?, profile_json = ?, tips_json = ?, ai_score = ?,
+            confirmed_json = ?, confirmed_at = ?, confirmed_revision = ?
+     WHERE id = ? AND user_id = ?`,
+    [old.extracted_text, old.profile_json, old.tips_json, old.ai_score, old.confirmed_json, old.confirmed_at, old.confirmed_revision, newId, userId],
+  );
+  await audit(userId, old.version, "restored");
+  return newId;
+}
+
+/** Registro na exclusão da conta (os arquivos e linhas saem na rota da conta). */
+export async function auditAccountDeletion(userId: number, versions: number[]) {
+  try {
+    for (const version of versions) await audit(userId, version, "account_deleted");
+  } catch (error) {
+    console.error("Resume audit failed:", error instanceof Error ? error.name : "UNKNOWN");
+  }
 }
