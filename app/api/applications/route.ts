@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getAuthPool } from "../../lib/auth";
 import {
+  APPLICATION_COLUMNS,
   ApplicationRow,
   applicationsErrorResponse,
   readApplicationInput,
@@ -17,8 +18,7 @@ export async function GET(request: Request) {
   try {
     const user = await requireApplicationUser(request);
     const [rows] = await getAuthPool().execute<ApplicationRow[]>(
-      `SELECT id, user_id, job_id, job_source, job_title, company, location,
-              apply_url, status, created_at, updated_at
+      `SELECT ${APPLICATION_COLUMNS}
        FROM portal_job_applications
        WHERE user_id = ?
        ORDER BY updated_at DESC, id DESC`,
