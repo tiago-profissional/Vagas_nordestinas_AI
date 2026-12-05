@@ -5,7 +5,9 @@ import {
   findUserReport,
   jobReportsErrorResponse,
   JobReportsError,
+  countRecentReports,
   listUserReports,
+  MAX_REPORTS_PER_HOUR,
   readJobReportInput,
   requireReportUser,
   toPublicJobReport,
@@ -55,12 +57,19 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const user = await requireReportUser(request);
-    const userLimit = consumeRateLimit(`job-reports:user:${user.id}`, 10, HOUR_MS);
+    // Contra flood: tentativas (válidas ou não) por usuário e por IP.
+    const userLimit = consumeRateLimit(`job-reports:user:${user.id}`, 30, HOUR_MS);
     if (!userLimit.allowed) return tooManyRequestsResponse(userLimit.retryAfterSeconds);
-    const ipLimit = consumeRateLimit(`job-reports:ip:${getClientIp(request)}`, 30, HOUR_MS);
+    const ipLimit = consumeRateLimit(`job-reports:ip:${getClientIp(request)}`, 60, HOUR_MS);
     if (!ipLimit.allowed) return tooManyRequestsResponse(ipLimit.retryAfterSeconds);
 
     const input = await readJobReportInput(request);
+    // Regra do card: no máximo 10 reports criados por hora, contados no banco
+    // (erros de formulário e reports repetidos não gastam a cota).
+    const existing = await findUserReport(user.id, input.job_source, input.job_id);
+    if (!existing && (await countRecentReports(user.id)) >= MAX_REPORTS_PER_HOUR) {
+      return tooManyRequestsResponse(15 * 60);
+    }
     const { row, created } = await createJobReport(user.id, input);
     if (!created) {
       return NextResponse.json(

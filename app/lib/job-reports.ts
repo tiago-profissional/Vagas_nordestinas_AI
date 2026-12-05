@@ -20,6 +20,7 @@ export const REPORT_REASONS = ["scam", "expired", "wrong_info", "other"] as cons
 export type ReportReason = (typeof REPORT_REASONS)[number];
 export const REPORT_STATUSES = ["open", "in_review", "resolved"] as const;
 export const REPORT_DETAILS_MAX = 1000;
+export const MAX_REPORTS_PER_HOUR = 10;
 
 export type JobReportRow = RowDataPacket & {
   id: number;
@@ -158,6 +159,15 @@ export async function listUserReports(userId: number) {
     [userId],
   );
   return rows;
+}
+
+export async function countRecentReports(userId: number) {
+  const [rows] = await getAuthPool().execute<(RowDataPacket & { total: number })[]>(
+    `SELECT COUNT(*) AS total FROM portal_job_reports
+     WHERE user_id = ? AND created_at > (NOW() - INTERVAL 1 HOUR)`,
+    [userId],
+  );
+  return Number(rows[0]?.total || 0);
 }
 
 /** Cria o report. Se já existir, devolve o existente com created = false. */
