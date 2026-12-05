@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 
 import type { ResumeProfile, ResumeTip } from '../lib/resume-profile'
+import type { ResumeScore } from '../lib/resume-score'
 
 // O currículo agora fica salvo no servidor (card #78): a loja só espelha o
 // que a API devolve, então sobrevive a recarregar e a sair e entrar.
@@ -20,6 +21,7 @@ type CVData = {
     description?: string
   }[]
   aiAnalysis: ResumeTip[]
+  analysis: ResumeScore | null
   score: number | null
 }
 
@@ -96,13 +98,21 @@ export const useCVStore = create<CVStore>((set, get) => ({
         set({ isLoading: false })
         return
       }
-      const data = await resumeRequest<{ resume: SavedResume; profile: ResumeProfile; confirmed: ResumeProfile | null; tips: ResumeTip[]; score: number | null }>(`/${resume.id}/profile`)
+      const data = await resumeRequest<{ resume: SavedResume; profile: ResumeProfile; confirmed: ResumeProfile | null; tips: ResumeTip[]; analysis: ResumeScore | null }>(`/${resume.id}/profile`)
       if (current !== run) return
       set({
         isLoading: false,
         hasCV: true,
         resume: data.resume,
-        cvData: { ...(data.confirmed ?? data.profile), aiAnalysis: data.tips, score: data.score },
+        cvData: {
+          ...(data.confirmed ?? data.profile),
+          // Sem dicas da IA, mostra os primeiros pontos das regras.
+          aiAnalysis: data.tips.length
+            ? data.tips
+            : (data.analysis?.gaps ?? []).slice(0, 4).map((gap) => ({ text: `${gap.problem} ${gap.suggestion}`, status: 'warning' as const })),
+          analysis: data.analysis,
+          score: data.analysis?.total ?? null,
+        },
       })
     } catch (error) {
       if (current === run) set({ isLoading: false, error: message(error) })
