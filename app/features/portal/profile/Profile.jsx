@@ -293,6 +293,7 @@ export default function Profile() {
               <Link to="/vagas-salvas" className="vn-profile__sidebar-item">Vagas Salvas</Link>
               <Link to="/historico" className="vn-profile__sidebar-item">Vagas Vistas</Link>
               <Link to="/alertas" className="vn-profile__sidebar-item">Alertas e Privacidade</Link>
+              <Link to="/meus-chamados" className="vn-profile__sidebar-item">Meus chamados</Link>
             </nav>
           </aside>
 
