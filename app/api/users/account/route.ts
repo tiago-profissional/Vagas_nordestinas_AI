@@ -9,6 +9,8 @@ import {
   sessionCookieOptions,
 } from "../../../lib/auth";
 import { removeStoredAvatar } from "../../../lib/avatar-storage";
+import { removeResumeFile } from "../../../lib/resume-files";
+import { listResumeFileNames } from "../../../lib/resumes";
 import {
   requireCurrentUser,
   UsersApiError,
@@ -22,6 +24,8 @@ export async function DELETE(request: Request) {
   try {
     const user = await requireCurrentUser(request);
     const pool = getAuthPool();
+    // Lidos antes: as linhas somem junto com a conta (ON DELETE CASCADE).
+    const resumeFiles = await listResumeFileNames(user.id);
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
@@ -85,6 +89,7 @@ export async function DELETE(request: Request) {
     }
 
     try {
+      await Promise.all(resumeFiles.map(removeResumeFile));
       await removeStoredAvatar(user.avatar_url);
     } catch (error) {
       console.error(

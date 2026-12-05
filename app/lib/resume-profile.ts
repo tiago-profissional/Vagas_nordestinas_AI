@@ -138,7 +138,7 @@ export function checkResumeText(text: string): ResumeErrorCode | null {
 const plain = (value: string) => value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 const SECTIONS: [string, RegExp][] = [
-  ["experience", /^(experiencias?( profissionais?)?|historico profissional)$/],
+  ["experience", /^(experiencias?( profissiona(l|is))?|historico profissional)$/],
   ["education", /^(formacao( academica)?|educacao|escolaridade)$/],
   ["skills", /^(habilidades( tecnicas)?|competencias|skills|conhecimentos|tecnologias)$/],
   ["languages", /^(idiomas|linguas)$/],

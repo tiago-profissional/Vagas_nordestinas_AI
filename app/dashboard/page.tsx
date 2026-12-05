@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+
 import ActionButtons from "./ActionButtons";
 import { UploadZone } from "./UploadZone";
 import { ResumeStatus } from "./ResumeStatus";
@@ -14,6 +16,12 @@ import { useCVStore } from "../store/useCVStore";
 
 export default function DashboardPage() {
   const cvData = useCVStore((state) => state.cvData);
+  const loadCurrent = useCVStore((state) => state.loadCurrent);
+
+  // Traz o currículo salvo (card #78).
+  useEffect(() => {
+    void loadCurrent();
+  }, [loadCurrent]);
 
   return (
     <div className="vn-page vn-stack">
