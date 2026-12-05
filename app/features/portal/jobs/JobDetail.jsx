@@ -7,6 +7,7 @@ import {
   deleteApplicationApi,
   updateApplicationStatusApi,
 } from "../services/jobs/jobsApi.js";
+import { applicationStatusLabel } from "@/app/lib/application-status";
 import { sanitizeJobDescription } from "@/app/lib/job-description";
 import {
   isDirectWhatsAppUrl,
@@ -222,8 +223,8 @@ function JobDetail({
       const savedApplication = await applyToJobApi(job);
       setApplicationState({ jobId: String(job.id), value: savedApplication });
       toast.success(
-        savedApplication.status === "applied"
-          ? "Esta candidatura já está confirmada."
+        savedApplication.status !== "in_progress"
+          ? `Você já acompanha esta candidatura (${applicationStatusLabel(savedApplication.status)}).`
           : applyUrl
             ? "Vaga registrada. Continue sua candidatura na outra aba."
             : "Vaga registrada em Minhas Candidaturas.",
@@ -409,8 +410,8 @@ function JobDetail({
               Concluiu sua candidatura?
             </h3>
             <p>
-              Você encontrará esta vaga com status Em andamento em Minhas
-              Candidaturas até confirmar.
+              Você encontrará esta vaga com status Preparada em Minhas
+              Candidaturas até confirmar o envio.
             </p>
           </div>
           <div className="jd-application-confirmation__actions">
@@ -433,16 +434,16 @@ function JobDetail({
           </div>
         </section>
       )}
-      {application?.status === "applied" && (
+      {application && application.status !== "in_progress" && (
         <section
           className="jd-application-confirmation jd-application-confirmation--success"
           role="status"
         >
           <div>
-            <h3>Candidatura confirmada</h3>
+            <h3>Candidatura registrada</h3>
             <p>
-              Esta vaga está em Minhas Candidaturas com status Candidatura
-              enviada.
+              Esta vaga está em Minhas Candidaturas com status{" "}
+              <strong>{applicationStatusLabel(application.status)}</strong>.
             </p>
           </div>
           <Link to="/minhas-candidaturas">Ver Minhas Candidaturas</Link>
