@@ -10,8 +10,9 @@ import { getAuthPool } from "./auth";
  *
  * history          -> guardar o histórico de vagas vistas (#55)
  * recommendations  -> usar os dados em recomendações/IA (#57)
+ * alerts           -> receber alertas de vagas por e-mail (#57)
  */
-export const CONSENT_TYPES = ["history", "recommendations"] as const;
+export const CONSENT_TYPES = ["history", "recommendations", "alerts"] as const;
 export type ConsentType = (typeof CONSENT_TYPES)[number];
 
 export function isConsentType(value: unknown): value is ConsentType {
