@@ -202,16 +202,20 @@ export async function saveApplication(
       input.apply_url,
     ],
   );
-  // affectedRows = 1: candidatura nova; 2: já existia (só atualizou dados).
-  if (result.affectedRows === 1) {
-    await recordApplicationEvent(pool, {
-      applicationId: result.insertId,
-      userId,
-      fromStatus: null,
-      toStatus: "in_progress",
-      note: "Candidatura registrada",
-    });
-  }
+  // O evento inicial só é gravado se a candidatura ainda não tiver eventos.
+  // Não dá para usar affectedRows: o mysql2 liga CLIENT_FOUND_ROWS, e um
+  // ON DUPLICATE KEY UPDATE sem mudança (mesmo segundo, mesmos dados) também
+  // devolve 1, o que duplicava o evento num clique duplo.
+  await pool.execute(
+    `INSERT INTO portal_job_application_events
+       (application_id, user_id, from_status, to_status, note)
+     SELECT ?, ?, NULL, 'in_progress', 'Candidatura registrada'
+     FROM DUAL
+     WHERE NOT EXISTS (
+       SELECT 1 FROM portal_job_application_events WHERE application_id = ?
+     )`,
+    [result.insertId, userId, result.insertId],
+  );
   const application = await findApplication(result.insertId, userId);
   if (!application) {
     throw new Error("application_insert_not_found");
