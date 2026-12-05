@@ -364,3 +364,74 @@ export async function deleteApplicationApi(id) {
     method: "DELETE",
   });
 }
+// ---- Histórico de vagas vistas e consentimentos (card #55) ----
+
+async function portalJsonRequest(url, options = {}, fallbackMessage) {
+  const { method = "GET", body, signal, keepalive } = options;
+  const response = await fetch(url, {
+    method,
+    headers: {
+      Accept: "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal,
+    keepalive,
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(data?.message || fallbackMessage);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+export async function fetchJobHistoryApi(options = {}) {
+  const data = await portalJsonRequest("/api/job-views", options, "Não foi possível carregar o histórico.");
+  if (!Array.isArray(data?.views)) {
+    throw new Error("A API retornou um histórico inválido.");
+  }
+  return { enabled: data.history_enabled === true, views: data.views };
+}
+
+/** Registra a visita. O servidor ignora se o usuário não consentiu. */
+export async function recordJobViewApi(job) {
+  if (!job || job.id === undefined || job.id === null) return null;
+  return portalJsonRequest(
+    "/api/job-views",
+    {
+      method: "POST",
+      keepalive: true,
+      body: {
+        job_id: String(job.id),
+        job_source: getApplicationSource(job),
+        job_title: String(job.title || "Vaga sem título"),
+        company: String(job.company || job.posted_by || job.postedBy || "Empresa não informada"),
+        location: getApplicationLocation(job),
+        apply_url: getApplicationUrl(job),
+      },
+    },
+    "Não foi possível registrar a visita.",
+  );
+}
+
+export async function clearJobHistoryApi() {
+  return portalJsonRequest("/api/job-views", { method: "DELETE" }, "Não foi possível limpar o histórico.");
+}
+
+export async function fetchConsentsApi(options = {}) {
+  const data = await portalJsonRequest("/api/consents", options, "Não foi possível carregar suas preferências de privacidade.");
+  return data.consents;
+}
+
+export async function setConsentApi(type, granted) {
+  const data = await portalJsonRequest(
+    "/api/consents",
+    { method: "PUT", body: { type, granted } },
+    "Não foi possível salvar sua preferência.",
+  );
+  return data.consents;
+}

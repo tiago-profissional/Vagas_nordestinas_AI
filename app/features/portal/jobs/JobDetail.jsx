@@ -13,6 +13,7 @@ import {
   resolveJobUrl,
 } from "@/app/lib/job-url";
 import { Link, useNavigate } from "../shared/navigation/router";
+import useRecordJobView from "./useRecordJobView.js";
 import "../styles/jobs/JobDetail.css";
 
 function JobDetail({
@@ -23,6 +24,7 @@ function JobDetail({
   noSearchResults,
 }) {
   const navigate = useNavigate();
+  useRecordJobView(job);
   const [submitting, setSubmitting] = useState(false);
   const [applicationState, setApplicationState] = useState(null);
   const [applicationAction, setApplicationAction] = useState("");
