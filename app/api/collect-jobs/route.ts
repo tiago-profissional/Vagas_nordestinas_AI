@@ -7,14 +7,15 @@ import { fetchJobs } from "../../lib/githubJobs";
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const limit = Number(searchParams.get("limit")) || 30;
-    const page = Number(searchParams.get("page")) || 1;
+    const limit = Math.min(Math.max(Math.trunc(Number(searchParams.get("limit"))) || 30, 1), 100);
+    const page = Math.min(Math.max(Math.trunc(Number(searchParams.get("page"))) || 1, 1), 500);
 
     const jobs = await fetchJobs(limit, page);
 
     return NextResponse.json({ total: jobs.length, jobs });
   } catch (err) {
-    const details = err instanceof Error ? err.message : "erro desconhecido";
-    return NextResponse.json({ error: "Falha ao buscar vagas", details }, { status: 502 });
+    // Detalhes só no log do servidor.
+    console.error("Falha em /api/collect-jobs:", err instanceof Error ? err.message : "erro desconhecido");
+    return NextResponse.json({ error: "Falha ao buscar vagas" }, { status: 502 });
   }
 }
