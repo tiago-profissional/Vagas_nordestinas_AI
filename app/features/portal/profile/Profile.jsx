@@ -289,6 +289,7 @@ export default function Profile() {
             <nav className="vn-profile__sidebar-menu" aria-label="Seções do perfil">
               <Link to="/profile" className="vn-profile__sidebar-item active">Informações Pessoais</Link>
               <Link to="/minhas-candidaturas" className="vn-profile__sidebar-item">Minhas Candidaturas</Link>
+              <Link to="/historico" className="vn-profile__sidebar-item">Vagas Vistas</Link>
             </nav>
           </aside>
 
