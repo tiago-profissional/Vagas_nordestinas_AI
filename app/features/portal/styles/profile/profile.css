@@ -313,3 +313,16 @@
     flex-direction: column;
   }
 }
+/* Card #77: idiomas e pretensão salarial */
+.vn-profile__group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #e5d6c8;
+  border-radius: 10px;
+}
+.vn-profile__group label { display: flex; flex: 1 1 140px; flex-direction: column; gap: 4px; }
+.vn-profile__language { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 8px; }
+.vn-profile__language select { flex: 1 1 140px; }
