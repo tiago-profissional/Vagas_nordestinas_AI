@@ -16,6 +16,7 @@ import { Link, useNavigate } from "../shared/navigation/router";
 import SaveJobButton from "./SaveJobButton.jsx";
 import ShareJobButton from "./ShareJobButton.jsx";
 import ReportJobButton from "./ReportJobButton.jsx";
+import useRecordJobView from "./useRecordJobView.js";
 import "../styles/jobs/JobDetail.css";
 
 function JobDetail({
@@ -26,6 +27,7 @@ function JobDetail({
   noSearchResults,
 }) {
   const navigate = useNavigate();
+  useRecordJobView(job);
   const [submitting, setSubmitting] = useState(false);
   const [applicationState, setApplicationState] = useState(null);
   const [applicationAction, setApplicationAction] = useState("");

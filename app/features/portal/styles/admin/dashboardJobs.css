@@ -379,3 +379,44 @@
     grid-template-columns: 1fr;
   }
 }
+/* Card #55: consentimento e ações do histórico de vagas vistas */
+.vn-history__consent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  background: #fff;
+  border: 1px solid var(--cor-borda, #e5d6c8);
+  border-radius: 12px;
+}
+
+.vn-history__switch {
+  display: flex;
+  flex: 1 1 320px;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.vn-history__switch input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  flex: 0 0 auto;
+  accent-color: var(--cor-primaria, #7e4220);
+  cursor: pointer;
+}
+
+.vn-history__switch span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vn-history__switch small {
+  color: var(--cor-texto-suave, #6b5b4f);
+  line-height: 1.4;
+}
