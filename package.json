@@ -6,7 +6,8 @@
     "dev": "next dev --webpack -H 127.0.0.1",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "security:probe": "node scripts/security-probe.mjs"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
