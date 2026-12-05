@@ -390,3 +390,52 @@
     flex: 1;
   }
 }
+/* Card #53: ações do cabeçalho (compartilhar) */
+.jd-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espaco-4);
+}
+
+.jd-header-left {
+  flex: 1 1 320px;
+}
+
+.jd-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+
+.jd-share-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: 44px;
+  padding: var(--espaco-2) var(--espaco-4);
+  color: var(--cor-primaria);
+  font-weight: 700;
+  background: transparent;
+  border: 1px solid var(--cor-primaria);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.jd-share-btn:hover:not(:disabled) {
+  color: #fff5ea;
+  background: var(--cor-primaria);
+}
+
+.jd-share-btn:focus-visible {
+  outline: 3px solid var(--cor-primaria);
+  outline-offset: 2px;
+}
+
+.jd-share-btn:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
