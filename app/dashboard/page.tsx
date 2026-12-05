@@ -56,7 +56,7 @@ export default function DashboardPage() {
       {/* Terceira linha */}
       <div className="vn-grid vn-grid--2">
         <AnalysisTips />
-        <ScoreCard score={cvData?.score} />
+        <ScoreCard analysis={cvData?.analysis} />
       </div>
 
       {/* Última linha */}
