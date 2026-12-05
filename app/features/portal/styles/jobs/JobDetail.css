@@ -390,7 +390,7 @@
     flex: 1;
   }
 }
-/* Card #52: botão "Salvar vaga" no cabeçalho */
+/* Cards #52 e #53: ações do cabeçalho (salvar e compartilhar) */
 .jd-header {
   display: flex;
   flex-wrap: wrap;
@@ -403,7 +403,14 @@
   flex: 1 1 320px;
 }
 
-.jd-save-btn {
+.jd-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+
+.jd-save-btn,
+.jd-share-btn {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -420,7 +427,8 @@
 }
 
 .jd-save-btn:hover:not(:disabled),
-.jd-save-btn--saved {
+.jd-save-btn--saved,
+.jd-share-btn:hover:not(:disabled) {
   color: #fff5ea;
   background: var(--cor-primaria);
 }
@@ -430,12 +438,14 @@
   border-color: var(--cor-primaria-hover);
 }
 
-.jd-save-btn:focus-visible {
+.jd-save-btn:focus-visible,
+.jd-share-btn:focus-visible {
   outline: 3px solid var(--cor-primaria);
   outline-offset: 2px;
 }
 
-.jd-save-btn:disabled {
+.jd-save-btn:disabled,
+.jd-share-btn:disabled {
   cursor: wait;
   opacity: 0.7;
 }
