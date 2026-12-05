@@ -549,3 +549,25 @@
   color: #6b5b4f;
   font-size: 0.85rem;
 }
+
+/* Card #57: alertas */
+.vn-app-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.vn-app-card { padding: 16px 20px; background: #fff; border: 1px solid #e5d6c8; border-radius: 12px; }
+.vn-app-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.vn-app-card__head h2 { margin: 0 0 4px; font-size: 1.05rem; overflow-wrap: anywhere; }
+.vn-app-card__head p { margin: 0; color: #6b5b4f; }
+.vn-app-card__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+.vn-alert-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+  padding: 16px 20px;
+  background: #fff;
+  border: 1px solid #e5d6c8;
+  border-radius: 12px;
+}
+.vn-alert-form h2, .vn-alert-form p { grid-column: 1 / -1; margin: 0; }
+.vn-alert-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 0.9rem; }
+.vn-alert-form input, .vn-alert-form select { min-height: 40px; padding: 0 10px; border: 1px solid #d9c7b5; border-radius: 8px; font: inherit; }

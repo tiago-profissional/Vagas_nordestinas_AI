@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getSessionUser, AuthConfigurationError } from "../../lib/auth";
+import { pauseAllAlerts } from "../../lib/job-alerts";
 import { clearJobViews } from "../../lib/job-views";
 import { getConsents, isConsentType, setConsent } from "../../lib/consents";
 import { consumeRateLimit, tooManyRequestsResponse } from "../../lib/rate-limit";
@@ -40,7 +41,8 @@ export async function GET(request: Request) {
 
 /**
  * Concede ou revoga um consentimento: { "type": "history", "granted": false }.
- * Revogar o histórico também apaga o histórico já guardado.
+ * Revogar o histórico também apaga o histórico já guardado; revogar os
+ * alertas pausa todos os alertas.
  */
 export async function PUT(request: Request) {
   try {
@@ -67,6 +69,9 @@ export async function PUT(request: Request) {
     await setConsent(user.id, body.type, body.granted);
     if (body.type === "history" && !body.granted) {
       await clearJobViews(user.id);
+    }
+    if (body.type === "alerts" && !body.granted) {
+      await pauseAllAlerts(user.id);
     }
     return json({ success: true, consents: await getConsents(user.id) });
   } catch (error) {
