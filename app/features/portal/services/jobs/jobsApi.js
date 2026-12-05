@@ -364,3 +364,73 @@ export async function deleteApplicationApi(id) {
     method: "DELETE",
   });
 }
+// ---- Vagas salvas (card #52) ----
+
+async function savedJobsRequest(path = "", options = {}) {
+  const { method = "GET", body, signal } = options;
+  const response = await fetch(`/api/saved-jobs${path}`, {
+    method,
+    headers: {
+      Accept: "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal,
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const error = new Error(
+      data?.message || "Não foi possível concluir a operação com vagas salvas.",
+    );
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+/** Chave que identifica a vaga no servidor: mesma origem + mesmo id. */
+export function getSavedJobKey(job) {
+  return `${getApplicationSource(job)}:${String(job?.id ?? "")}`;
+}
+
+export function savedJobKeyOf(savedJob) {
+  return `${savedJob.job_source}:${savedJob.job_id}`;
+}
+
+export async function fetchSavedJobsApi(options = {}) {
+  const data = await savedJobsRequest("", options);
+  if (!Array.isArray(data?.saved_jobs)) {
+    throw new Error("A API retornou uma lista de vagas salvas inválida.");
+  }
+  return data.saved_jobs;
+}
+
+export async function saveJobApi(job) {
+  if (!job || job.id === undefined || job.id === null) {
+    throw new Error("Vaga inválida para salvar.");
+  }
+  const data = await savedJobsRequest("", {
+    method: "POST",
+    body: {
+      job_id: String(job.id),
+      job_source: getApplicationSource(job),
+      job_title: String(job.title || "Vaga sem título"),
+      company: String(job.company || job.posted_by || job.postedBy || "Empresa não informada"),
+      location: getApplicationLocation(job),
+      apply_url: getApplicationUrl(job),
+    },
+  });
+  if (!data?.saved_job) {
+    throw new Error("A API não retornou a vaga salva.");
+  }
+  return data.saved_job;
+}
+
+export async function removeSavedJobApi(id) {
+  return savedJobsRequest(`/${encodeURIComponent(String(id))}`, {
+    method: "DELETE",
+  });
+}

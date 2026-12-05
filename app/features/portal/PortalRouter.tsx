@@ -16,6 +16,7 @@ import ForgotPassword from "./auth/ForgotPassword.jsx";
 import Home from "./jobs/Home.jsx";
 import Login from "./auth/Login.jsx";
 import MinhasCandidaturas from "./profile/applications/MyApplications.jsx";
+import SavedJobs from "./profile/saved-jobs/SavedJobs.jsx";
 import NotFound from "./shared/NotFound.jsx";
 import Profile from "./profile/Profile.jsx";
 import RelatarProblema from "./support/relatar-problema/RelatarProblema";
@@ -110,6 +111,9 @@ export default function PortalRouter() {
   } else if (pathname === "/minhas-candidaturas") {
     protectedRoute = true;
     page = <MinhasCandidaturas />;
+  } else if (pathname === "/vagas-salvas") {
+    protectedRoute = true;
+    page = <SavedJobs />;
   } else if (pathname === "/ai-resume") {
     page = <AiResume />;
   } else if (pathname === "/about") {
