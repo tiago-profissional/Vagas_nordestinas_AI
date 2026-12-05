@@ -96,13 +96,13 @@ export const useCVStore = create<CVStore>((set, get) => ({
         set({ isLoading: false })
         return
       }
-      const data = await resumeRequest<{ resume: SavedResume; profile: ResumeProfile; tips: ResumeTip[]; score: number | null }>(`/${resume.id}/profile`)
+      const data = await resumeRequest<{ resume: SavedResume; profile: ResumeProfile; confirmed: ResumeProfile | null; tips: ResumeTip[]; score: number | null }>(`/${resume.id}/profile`)
       if (current !== run) return
       set({
         isLoading: false,
         hasCV: true,
         resume: data.resume,
-        cvData: { ...data.profile, aiAnalysis: data.tips, score: data.score },
+        cvData: { ...(data.confirmed ?? data.profile), aiAnalysis: data.tips, score: data.score },
       })
     } catch (error) {
       if (current === run) set({ isLoading: false, error: message(error) })

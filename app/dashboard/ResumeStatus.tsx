@@ -1,6 +1,7 @@
 "use client";
 
 import { FileText } from "lucide-react";
+import Link from "next/link";
 
 import { Button } from "../components/ui/Button";
 import { useCVStore } from "../store/useCVStore";
@@ -33,6 +34,11 @@ export function ResumeStatus() {
       <h2 className="vn-card-title vn-card-title--lg">{title}</h2>
       <p className="vn-description">{description}</p>
       {resume && <p className="vn-note">{resume.fileName} · versão {resume.version}</p>}
+      {resume?.status === "completed" && (
+        <Link className="vn-link" href="/dashboard/review">
+          {resume.confirmedAt ? "Revisar perfil (confirmado)" : "Revisar e confirmar o perfil"}
+        </Link>
+      )}
       {resume?.status === "failed" && resume.canRetry && (
         <Button size="sm" onClick={() => void retry()} disabled={isLoading}>
           Tentar de novo

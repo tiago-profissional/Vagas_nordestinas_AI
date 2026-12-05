@@ -113,7 +113,32 @@ export function toProfileResponse(row: ResumeRow) {
     profile: parseJson<ResumeProfile>(row.profile_json),
     tips: parseJson<ResumeTip[]>(row.tips_json) ?? [],
     score: row.ai_score,
+    // O extraído nunca é alterado; o confirmado é a versão revisada pela pessoa.
+    confirmed: parseJson<ResumeProfile>(row.confirmed_json),
+    revision: row.confirmed_revision,
   };
+}
+
+export async function confirmResume(userId: number, id: number, profile: ResumeProfile, revision: number) {
+  const row = await getResume(userId, id);
+  if (row.status !== "completed") throw new ResumeError("O currículo ainda não terminou de ser processado.", 409);
+  const [result] = await getAuthPool().execute<ResultSetHeader>(
+    `UPDATE portal_resumes
+     SET confirmed_json = ?, confirmed_at = NOW(), confirmed_revision = confirmed_revision + 1
+     WHERE id = ? AND user_id = ? AND confirmed_revision = ?`,
+    [JSON.stringify(profile), id, userId, revision],
+  );
+  if (result.affectedRows !== 1) throw new ResumeError("O perfil mudou em outra janela. Recarregue antes de confirmar.", 409);
+}
+
+/**
+ * Único jeito de outras funções (ex.: candidatura) usarem o currículo: só
+ * devolve perfil que a pessoa confirmou.
+ */
+export async function getConfirmedProfile(userId: number) {
+  const rows = await listResumes(userId);
+  const row = rows.find((r) => r.confirmed_json);
+  return row ? parseJson<ResumeProfile>(row.confirmed_json) : null;
 }
 
 /** Trabalho interrompido (servidor reiniciado) vira falha com "tentar de novo". */
