@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import { useNavigate } from "../../shared/navigation/router";
@@ -15,6 +15,7 @@ import Footer from "../../shared/Footer.jsx";
 import Headers from "../../shared/Headers.jsx";
 import { useCurrentUser } from "../../shared/hooks/useCurrentUser.js";
 import { createTicket } from "../../services/support/ticketsApi";
+import { asDescription, clearPendingQuestion, peekPendingQuestion } from "../help/pendingQuestion.js";
 import "../../styles/support/relatar-problema/support_ticket.css";
 
 const categorias = [
@@ -33,7 +34,18 @@ export default function RelatarProblemaPage() {
 
   const [titulo, setTitulo] = useState("");
   const [categoria, setCategoria] = useState("AI Interview");
-  const [descricao, setDescricao] = useState("");
+  // Pergunta que a ajuda não respondeu chega já escrita.
+  const [descricao, setDescricao] = useState(() => asDescription(peekPendingQuestion()));
+
+  useEffect(() => {
+    clearPendingQuestion();
+    const receive = (event: Event) => {
+      setDescricao(asDescription((event as CustomEvent<string>).detail));
+      clearPendingQuestion();
+    };
+    window.addEventListener("help:question", receive);
+    return () => window.removeEventListener("help:question", receive);
+  }, []);
 
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");

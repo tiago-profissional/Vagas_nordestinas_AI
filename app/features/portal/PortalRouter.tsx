@@ -24,6 +24,7 @@ import NotFound from "./shared/NotFound.jsx";
 import Profile from "./profile/Profile.jsx";
 import RelatarProblema from "./support/relatar-problema/RelatarProblema";
 import SupportWidget from "./support/SupportWidget.jsx";
+import HelpPage from "./support/help/HelpPage.jsx";
 import Tickets from "./support/TicketsPage";
 import Signup from "./auth/Signup.jsx";
 import TermsUseScreen from "./legal/TermsUseScreen.jsx";
@@ -133,6 +134,8 @@ export default function PortalRouter() {
     page = <ResetPassword />;
   } else if (pathname === "/relatar-problema") {
     page = <RelatarProblema />;
+  } else if (/^\/ajuda(\/[a-z0-9-]+)?$/.test(pathname)) {
+    page = <HelpPage slug={pathname.split("/")[2]} />;
   } else if (pathname === "/support") {
     page = <Navigate to="/relatar-problema" replace />;
   } else if (pathname === "/footer") {

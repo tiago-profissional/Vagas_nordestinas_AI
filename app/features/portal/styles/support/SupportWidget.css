@@ -286,3 +286,16 @@
   }
 }
 
+
+.support-card--help {
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  color: var(--cor-texto, #191815);
+  font-size: 0.875rem;
+}
+
+.help-page {
+  width: min(760px, 100% - 32px);
+  margin: 32px auto;
+  color: var(--cor-texto);
+}
