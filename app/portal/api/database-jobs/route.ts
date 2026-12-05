@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import type { RowDataPacket } from "mysql2/promise";
+import type { Pool, RowDataPacket } from "mysql2/promise";
 
 import { getJobsPool as getPool } from "../../../lib/jobs-db";
 import { buildJobsQuery, parseJobFilters } from "@/app/lib/job-filters";
