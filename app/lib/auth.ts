@@ -97,7 +97,10 @@ export function getAuthPool() {
     throw new AuthConfigurationError();
   }
 
-  const sslEnabled = /^(1|true|yes)$/i.test(process.env.DB_SSL?.trim() || "");
+  // Aceita DB_SSL e o nome alternativo DB_USE_SSL.
+  const sslEnabled = /^(1|true|yes)$/i.test(
+    (process.env.DB_SSL ?? process.env.DB_USE_SSL)?.trim() || "",
+  );
   const sslCa = process.env.DB_SSL_CA?.trim();
   const options: PoolOptions = {
     host,

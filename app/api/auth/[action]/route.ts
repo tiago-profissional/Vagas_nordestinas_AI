@@ -21,6 +21,20 @@ import {
   verifyPassword,
   type AuthUserRow,
 } from "../../../lib/auth";
+import {
+  consumeRateLimit,
+  getClientIp,
+  tooManyRequestsResponse,
+} from "../../../lib/rate-limit";
+import { verifyTurnstile } from "../../../lib/turnstile";
+
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+function limited(key: string, limit: number, windowMs: number) {
+  const result = consumeRateLimit(key, limit, windowMs);
+  return result.allowed ? null : tooManyRequestsResponse(result.retryAfterSeconds);
+}
 
 export const runtime = "nodejs";
 
@@ -145,10 +159,19 @@ function getMailer() {
   };
 }
 
-function getResetUrl(request: Request, token: string) {
-  const configuredUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  const baseUrl = configuredUrl || new URL(request.url).origin;
-  const url = new URL("/portal/reset-password", baseUrl);
+function getResetUrl(token: string) {
+  // Nunca usa Host/X-Forwarded-Host da requisição (host header injection).
+  const baseUrl =
+    process.env.APP_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (!baseUrl) {
+    throw new AuthConfigurationError();
+  }
+  let url: URL;
+  try {
+    url = new URL("/portal/reset-password", baseUrl);
+  } catch {
+    throw new AuthConfigurationError();
+  }
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
     throw new AuthConfigurationError();
   }
@@ -180,6 +203,12 @@ async function handleLogin(request: Request) {
   if (!email || typeof password !== "string" || password.length === 0) {
     return jsonResponse({ message: "Informe e-mail e senha válidos." }, 400);
   }
+
+  const ip = getClientIp(request);
+  const blocked =
+    limited(`login:${ip}:${email}`, 5, 15 * MINUTE_MS) ??
+    limited(`login-ip:${ip}`, 50, 15 * MINUTE_MS);
+  if (blocked) return blocked;
 
   assertSessionConfiguration();
   const pool = getAuthPool();
@@ -214,6 +243,13 @@ async function handleRegister(request: Request) {
   const email = normalizeEmail(body?.email);
   const password = body?.password;
   const confirmPassword = body?.confirmPassword;
+
+  const ip = getClientIp(request);
+  const blocked = limited(`register:${ip}`, 5, HOUR_MS);
+  if (blocked) return blocked;
+  if (!(await verifyTurnstile(body?.turnstileToken, ip))) {
+    return jsonResponse({ message: "Falha na verificação anti-robô." }, 400);
+  }
 
   if (!name || name.length > 120 || !email) {
     return jsonResponse({ message: "Informe nome e e-mail válidos." }, 422);
@@ -332,6 +368,15 @@ async function handleForgotPassword(request: Request) {
     return jsonResponse({ message: "Informe um e-mail válido." }, 400);
   }
 
+  const ip = getClientIp(request);
+  const blocked =
+    limited(`forgot:${ip}`, 3, HOUR_MS) ??
+    limited(`forgot-email:${email}`, 3, HOUR_MS);
+  if (blocked) return blocked;
+  if (!(await verifyTurnstile(body?.turnstileToken, ip))) {
+    return jsonResponse({ message: "Falha na verificação anti-robô." }, 400);
+  }
+
   const mailer = getMailer();
   const token = randomBytes(32).toString("hex");
   const tokenHash = passwordResetHash(token);
@@ -339,7 +384,7 @@ async function handleForgotPassword(request: Request) {
 
   if (recipient) {
     try {
-      const resetUrl = getResetUrl(request, token);
+      const resetUrl = getResetUrl(token);
       await mailer.transporter.sendMail({
         from: mailer.from,
         to: recipient,
@@ -356,10 +401,7 @@ async function handleForgotPassword(request: Request) {
       } catch (cleanupError) {
         logFailure(cleanupError);
       }
-      return jsonResponse(
-        { message: "Não foi possível enviar as instruções. Tente novamente." },
-        503,
-      );
+      // Resposta idêntica exista ou não o e-mail (evita enumeração por erro).
     }
   }
 
