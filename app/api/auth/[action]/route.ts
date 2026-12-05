@@ -27,6 +27,13 @@ import {
   tooManyRequestsResponse,
 } from "../../../lib/rate-limit";
 import { verifyTurnstile } from "../../../lib/turnstile";
+import {
+  parseLanguages,
+  serializeLanguages,
+  validateLanguages,
+  validateSalary,
+  validateSeniority,
+} from "../../../lib/profile-extras";
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -612,6 +619,26 @@ async function handleProfileUpdate(request: Request) {
     ["Imediata", "15 dias", "30 dias", "A combinar"],
   );
   const skills = readSkills(professional.skills, user.skills);
+  // Card #77: campos ausentes no corpo mantêm o valor atual.
+  const languages =
+    professional.languages === undefined
+      ? parseLanguages(user.languages)
+      : validateLanguages(professional.languages);
+  const seniority =
+    professional.seniority === undefined
+      ? user.seniority ?? null
+      : validateSeniority(professional.seniority);
+  const salary = validateSalary(
+    professional.salary_min === undefined ? user.salary_expectation : professional.salary_min,
+    professional.salary_max === undefined ? user.salary_expectation_max : professional.salary_max,
+    professional.salary_currency === undefined ? user.salary_currency : professional.salary_currency,
+  );
+  if (languages === null || seniority === undefined) {
+    return jsonResponse({ message: "Idioma ou senioridade inválidos." }, 422);
+  }
+  if (!salary.ok) {
+    return jsonResponse({ message: salary.message }, 422);
+  }
   const fallbackBirthDate =
     user.birth_date instanceof Date
       ? user.birth_date.toISOString().slice(0, 10)
@@ -656,6 +683,11 @@ async function handleProfileUpdate(request: Request) {
     ["contract_type", contractType],
     ["availability", availability],
     ["skills", JSON.stringify(skills)],
+    ["languages", serializeLanguages(languages)],
+    ["seniority", seniority],
+    ["salary_expectation", salary.value.min],
+    ["salary_expectation_max", salary.value.max],
+    ["salary_currency", salary.value.currency],
   ] as const;
   const optionalColumns = await Promise.all(
     optionalUpdates.map(([column]) => authUserHasColumn(column)),

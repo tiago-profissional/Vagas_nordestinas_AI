@@ -6,6 +6,7 @@ import {
   type RowDataPacket,
 } from "mysql2/promise";
 import bcrypt from "bcryptjs";
+import { parseLanguages } from "./profile-extras";
 
 export const AUTH_SESSION_COOKIE = "vn_next_session";
 export const AUTH_SESSION_MAX_AGE = 60 * 60 * 24 * 7;
@@ -34,6 +35,11 @@ export type AuthUserRow = RowDataPacket & {
   contract_type: string | null;
   availability: string | null;
   skills: string | null;
+  languages: string | null;
+  seniority: string | null;
+  salary_expectation: number | null;
+  salary_expectation_max: number | null;
+  salary_currency: string | null;
   allow_recruiters: number | boolean | null;
   email_recommendations: number | boolean | null;
 };
@@ -63,6 +69,11 @@ const OPTIONAL_AUTH_USER_COLUMNS = [
   "contract_type",
   "availability",
   "skills",
+  "languages",
+  "seniority",
+  "salary_expectation",
+  "salary_expectation_max",
+  "salary_currency",
   "allow_recruiters",
   "email_recommendations",
   "deleted_at",
@@ -337,6 +348,12 @@ export function toProfileData(user: AuthUserRow) {
       contract_type: user.contract_type || "",
       availability: user.availability || "",
       skills,
+      // Card #77: só o próprio dono recebe estes dados (rota de sessão/perfil).
+      languages: parseLanguages(user.languages),
+      seniority: user.seniority || "",
+      salary_min: user.salary_expectation ?? null,
+      salary_max: user.salary_expectation_max ?? null,
+      salary_currency: user.salary_currency || "BRL",
     },
     account_privacy: {
       allow_recruiters: Boolean(user.allow_recruiters),

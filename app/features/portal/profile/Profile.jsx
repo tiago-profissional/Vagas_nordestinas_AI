@@ -10,6 +10,7 @@ import {
   deleteUserAccount,
 } from "../services/profile/profileApi.js";
 import { resolveAvatarUrl } from "../services/profile/avatarUrl.js";
+import ProfileExtrasFields from "./ProfileExtrasFields.jsx";
 import "../styles/profile/profile.css";
 import SocialLogin from "../auth/SocialLogin.jsx";
 
@@ -26,6 +27,11 @@ const EMPTY_PROFILE = {
   contractType: "",
   availability: "",
   skills: "",
+  languages: [],
+  seniority: "",
+  salaryMin: "",
+  salaryMax: "",
+  salaryCurrency: "BRL",
 };
 
 function profileToForm(data) {
@@ -45,6 +51,11 @@ function profileToForm(data) {
     contractType: professional.contract_type || "",
     availability: professional.availability || "",
     skills: Array.isArray(professional.skills) ? professional.skills.join(", ") : "",
+    languages: Array.isArray(professional.languages) ? professional.languages : [],
+    seniority: professional.seniority || "",
+    salaryMin: professional.salary_min ?? "",
+    salaryMax: professional.salary_max ?? "",
+    salaryCurrency: professional.salary_currency || "BRL",
   };
 }
 
@@ -217,6 +228,11 @@ export default function Profile() {
           contract_type: form.contractType || null,
           availability: form.availability || null,
           skills: form.skills.split(",").map((skill) => skill.trim()).filter(Boolean),
+          languages: form.languages.filter((item) => item.code && item.level),
+          seniority: form.seniority || null,
+          salary_min: form.salaryMin === "" ? null : Number(form.salaryMin),
+          salary_max: form.salaryMax === "" ? null : Number(form.salaryMax),
+          salary_currency: form.salaryCurrency,
         },
       });
       setForm(profileToForm(updated));
@@ -399,6 +415,7 @@ export default function Profile() {
                       <span>Habilidades <small>(separadas por vírgula)</small></span>
                       <input name="skills" value={form.skills} onChange={updateField} placeholder="Ex.: React, PHP, atendimento" />
                     </label>
+                    <ProfileExtrasFields form={form} setForm={setForm} onChange={updateField} />
                   </div>
                 </section>
 
