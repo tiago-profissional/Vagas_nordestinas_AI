@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -97,7 +97,12 @@ export default function PortalRouter() {
   let protectedRoute = false;
 
   if (pathname === "/" || pathname === "/jobs" || /^\/jobs\/[^/]+$/.test(pathname)) {
-    page = <Home loadJobs={fetchJobs} />;
+    // Home lê os filtros da URL (useSearchParams), daí o Suspense.
+    page = (
+      <Suspense fallback={null}>
+        <Home loadJobs={fetchJobs} />
+      </Suspense>
+    );
   } else if (pathname === "/signup") {
     page = <Signup onSignup={setUser} />;
   } else if (pathname === "/login") {
