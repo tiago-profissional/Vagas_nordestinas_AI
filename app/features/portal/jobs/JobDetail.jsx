@@ -13,6 +13,7 @@ import {
   resolveJobUrl,
 } from "@/app/lib/job-url";
 import { Link, useNavigate } from "../shared/navigation/router";
+import ReportJobButton from "./ReportJobButton.jsx";
 import "../styles/jobs/JobDetail.css";
 
 function JobDetail({
@@ -284,6 +285,9 @@ function JobDetail({
               {job.source && <span className="jd-reviews">Fonte: {job.source}</span>}
             </div>
           </div>
+        </div>
+        <div className="jd-header-actions">
+          <ReportJobButton job={job} />
         </div>
       </div>
 
