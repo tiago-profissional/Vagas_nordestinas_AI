@@ -96,6 +96,9 @@ export default function MinhasCandidaturas() {
               <Link to="/vagas-salvas" className="vn-dashboard-jobs__sidebar-item">
                 Vagas Salvas
               </Link>
+              <Link to="/historico" className="vn-dashboard-jobs__sidebar-item">
+                Vagas Vistas
+              </Link>
             </div>
           </aside>
 
