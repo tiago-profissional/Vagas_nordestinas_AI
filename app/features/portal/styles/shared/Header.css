@@ -706,3 +706,71 @@
     width: 100%;
   }
 }
+
+/* LINKS DO CURRÍCULO: soltos quando cabem; senão, no menu "AI Resume" */
+
+.vne-header__group {
+  display: none;
+  position: relative;
+}
+
+.vne-header__group-btn {
+  background: transparent;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.vne-header__group-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 30;
+  min-width: 210px;
+  margin: 0;
+  padding: 8px;
+  transform: translateX(-50%);
+  list-style: none;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-campo);
+  box-shadow: var(--sombra-elevada);
+}
+
+.vne-header__group-menu .vne-header__account-item.active {
+  background: var(--cor-selecao);
+  text-decoration: underline;
+}
+
+.vne-header__nav-link:focus-visible,
+.vne-header__account-item:focus-visible {
+  outline: 2px solid var(--cor-primaria);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1199px) and (min-width: 561px) {
+  .vne-header__nav-link.is-resume {
+    display: none;
+  }
+
+  .vne-header__group {
+    display: block;
+  }
+}
+
+@media (max-width: 560px) {
+  .vne-header__nav-link.active {
+    background: var(--cor-selecao);
+  }
+
+  /* Com mais itens, o menu rola em vez de passar do fim da tela. */
+  .vne-header__nav.is-open {
+    justify-content: flex-start;
+    max-height: calc(100dvh - 72px);
+    overflow-y: auto;
+  }
+
+  .vne-header__nav.is-open > * {
+    flex-shrink: 0;
+  }
+}
