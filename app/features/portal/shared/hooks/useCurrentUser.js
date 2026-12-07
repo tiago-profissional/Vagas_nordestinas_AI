@@ -30,7 +30,7 @@ function readStoredUser() {
 export function useCurrentUser() {
   const location = useLocation();
   // Começa vazio, como no servidor, para a primeira renderização ser igual.
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(/** @type {Record<string, any> | null} */ (null));
   const lastPath = useRef(undefined);
 
   useEffect(() => {
