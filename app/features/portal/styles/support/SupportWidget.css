@@ -299,3 +299,23 @@
   margin: 32px auto;
   color: var(--cor-texto);
 }
+
+.help-page h1 {
+  margin-bottom: 20px;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.help-page p,
+.help-page li {
+  margin-bottom: 10px;
+}
+
+.help-page ul {
+  list-style: disc;
+  padding-left: 20px;
+}
+
+.help-page a {
+  text-decoration: underline;
+}
