@@ -11,8 +11,6 @@ import {
   LoaderCircle,
 } from "lucide-react";
 
-import Footer from "../../shared/Footer.jsx";
-import Headers from "../../shared/Headers.jsx";
 import { useCurrentUser } from "../../shared/hooks/useCurrentUser.js";
 import { createTicket } from "../../services/support/ticketsApi";
 import { asDescription, clearPendingQuestion, peekPendingQuestion } from "../help/pendingQuestion.js";
@@ -121,8 +119,6 @@ export default function RelatarProblemaPage() {
 
   return (
     <div className="vn-page">
-      <Headers />
-
       <main className="vn-main">
         <nav
           className="vn-breadcrumb"
@@ -361,7 +357,6 @@ export default function RelatarProblemaPage() {
           </aside>
         </div>
       </main>
-      <Footer />
     </div>
   );
 }

@@ -2,7 +2,6 @@ import { useLocation, useNavigate, useParams, useSearchParams } from "../shared/
 import { useEffect, useMemo, useState } from "react";
 
 import JobList from "./JobList.jsx";
-import Headers from "../shared/Headers.jsx";
 import SearchBar from "./SearchBar.jsx";
 import AdvancedFilters, { SortSelect } from "./AdvancedFilters.jsx";
 import {
@@ -13,7 +12,6 @@ import {
   parseJobFilters,
 } from "@/app/lib/job-filters";
 import JobDetail from "./JobDetail.jsx";
-import Footer from "../shared/Footer";
 import TermsConsentModal from "../legal/TermsConsentModal";
 import { getJobById } from "../services/jobs/jobsApi.js";
 
@@ -195,7 +193,6 @@ export default function Home({ loadJobs }) {
       <>
         <TermsConsentModal />
         <div className="home-page page-wrapper">
-          <Headers />
           <div className="container">
             {errorJobs ? (
               <div className="error-container" role="alert">
@@ -209,7 +206,6 @@ export default function Home({ loadJobs }) {
               <p className="home-loading" role="status">Carregando vagas...</p>
             )}
           </div>
-          <Footer />
         </div>
       </>
     );
@@ -219,7 +215,6 @@ export default function Home({ loadJobs }) {
     <>
       <TermsConsentModal />
       <div className="home-page page-wrapper">
-        <Headers />
         <div className="container">
           {errorJobs && (
             <div className="error-container" role="alert">
@@ -296,7 +291,6 @@ export default function Home({ loadJobs }) {
             </section>
           </main>
         </div>
-        <Footer />
       </div>
     </>
   );

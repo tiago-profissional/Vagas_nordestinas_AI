@@ -1,7 +1,5 @@
 import { HELP_ARTICLES } from "@/app/lib/help-articles";
 import { isUsable } from "@/app/lib/help-search";
-import Headers from "../../shared/Headers.jsx";
-import Footer from "../../shared/Footer.jsx";
 import { Link } from "../../shared/navigation/router";
 import "../../styles/support/SupportWidget.css";
 
@@ -9,7 +7,6 @@ export default function HelpPage({ slug }) {
   const article = HELP_ARTICLES.find((a) => a.slug === slug);
   return (
     <>
-      <Headers />
       <main className="help-page">
         {slug && <p><Link to="/ajuda">← Todos os artigos</Link></p>}
         {!slug && (
@@ -29,7 +26,6 @@ export default function HelpPage({ slug }) {
         )}
         <p>Não resolveu? <Link to="/relatar-problema">Abra um chamado</Link>.</p>
       </main>
-      <Footer />
     </>
   );
 }

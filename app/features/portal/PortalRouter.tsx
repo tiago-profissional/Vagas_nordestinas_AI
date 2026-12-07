@@ -144,12 +144,7 @@ export default function PortalRouter() {
   } else if (pathname === "/support") {
     page = <Navigate to="/relatar-problema" replace />;
   } else if (pathname === "/footer") {
-    page = (
-      <>
-        <Headers />
-        <Footer />
-      </>
-    );
+    page = null; // só o cabeçalho e o rodapé, que valem para todas
   } else if (pathname === "/termos-de-uso") {
     page = <TermsUseScreen />;
   } else if (pathname === "/politica-de-privacidade") {
@@ -184,7 +179,7 @@ export default function PortalRouter() {
   }
 
   if (protectedRoute && !authReady) {
-    page = <p role="status">Verificando sessão...</p>;
+    page = <p role="status" style={{ minHeight: "60vh", padding: "32px 16px" }}>Verificando sessão...</p>;
   } else if (protectedRoute && !user) {
     page = <Navigate to="/login" replace />;
   } else if (requiredRoles && user && !requiredRoles.includes(user.role || "")) {
@@ -194,7 +189,10 @@ export default function PortalRouter() {
   return (
     <>
       <ToastProvider />
+      {/* Cabeçalho e rodapé ficam só aqui: nenhuma página precisa colocar os seus. */}
+      <Headers />
       {page}
+      <Footer />
       <SupportWidget />
     </>
   );

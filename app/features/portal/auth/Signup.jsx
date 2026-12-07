@@ -6,7 +6,6 @@ import {
   storeAuthUser,
 } from "../services/auth/authApi.js";
 import { updateUserProfile } from "../services/profile/profileApi.js";
-import Headers from "../shared/Headers.jsx";
 import SocialLogin from "./SocialLogin.jsx";
 import "../styles/auth/Signup.css";
 
@@ -152,7 +151,6 @@ function Signup({ onSignup }) {
 
   return (
     <>
-      <Headers />
       <div className="auth-page">
         <form
           className={`auth-form-card${step === 2 ? " auth-form-card--additional" : ""}`}

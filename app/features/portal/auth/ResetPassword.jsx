@@ -5,7 +5,6 @@ import {
   clearLocalAuthUser,
   requestNextAuth,
 } from "../services/auth/authApi.js";
-import Headers from "../shared/Headers.jsx";
 import "../styles/auth/Signup.css";
 
 export default function ResetPassword() {
@@ -61,7 +60,6 @@ export default function ResetPassword() {
 
   return (
     <>
-      <Headers />
       <main className="auth-page">
         <form className="auth-form-card" onSubmit={sendPassword}>
         <header className="auth-header">

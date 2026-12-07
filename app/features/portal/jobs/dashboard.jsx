@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, Link } from "../shared/navigation/router";
 import toast from "react-hot-toast";
 
-import Header from "../shared/Headers";
 import { getJobsByUser, deleteJob } from "../services/jobs/jobsApi";
 import { logoutFromNext } from "../services/auth/authApi.js";
 
@@ -102,8 +101,6 @@ function DashboardJobs() {
 
   return (
     <>
-      <Header />
-
       <section className="vn-dashboard-jobs">
         <div className="vn-dashboard-jobs__layout">
           <aside className="vn-dashboard-jobs__sidebar">

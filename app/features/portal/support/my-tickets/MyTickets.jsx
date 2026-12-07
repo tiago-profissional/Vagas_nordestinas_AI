@@ -2,8 +2,6 @@ import { useEffect, useState } from "react";
 
 import { CATEGORY_LABELS } from "../types/Ticket";
 import { TICKET_STATUS_LABELS, MAX_REPLY } from "@/app/lib/ticket-rules";
-import Headers from "../../shared/Headers.jsx";
-import Footer from "../../shared/Footer.jsx";
 import { Link } from "../../shared/navigation/router";
 import "../../styles/support/MyTickets.css";
 
@@ -108,7 +106,6 @@ function TicketDetail({ id }) {
 export default function MyTickets({ ticketId }) {
   return (
     <>
-      <Headers />
       <main className="my-tickets">
         <h1>Meus chamados</h1>
         <p>
@@ -117,7 +114,6 @@ export default function MyTickets({ ticketId }) {
         </p>
         {ticketId ? <TicketDetail key={ticketId} id={ticketId} /> : <TicketList />}
       </main>
-      <Footer />
     </>
   );
 }

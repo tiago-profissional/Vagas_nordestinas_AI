@@ -5,7 +5,6 @@ import {
   requestNextAuth,
   storeAuthUser,
 } from "../services/auth/authApi.js";
-import Headers from "../shared/Headers.jsx";
 import SocialLogin from "./SocialLogin.jsx";
 import "../styles/auth/Signup.css";
 
@@ -59,7 +58,6 @@ function Login({ onLogin }) {
 
   return (
     <>
-      <Headers />
       <div className="auth-page">
         <form className="auth-form-card" onSubmit={handleLogin}>
         <div className="auth-header">

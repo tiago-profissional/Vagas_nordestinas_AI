@@ -3,8 +3,6 @@ import { useNavigate } from "../shared/navigation/router";
 import toast from "react-hot-toast";
 import { createJobApi } from "../services/jobs/jobsApi.js";
 
-import Headers from "../shared/Headers.jsx";
-
 import "../styles/admin/createjob.css";
 
 const EMPTY_FORM = {
@@ -163,8 +161,6 @@ export default function CreateJob({ onCancel }) {
 
   return (
     <>
-      <Headers />
-
       <div className="cj-page">
         <div className="cj-card">
           <h2 className="cj-title">Cadastrar Vaga</h2>

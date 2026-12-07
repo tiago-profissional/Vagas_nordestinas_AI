@@ -7,7 +7,6 @@ import {
   updateJobApi,
   deleteJobApi,
 } from "../services/jobs/jobsApi";
-import Headers from "../shared/Headers.jsx";
 import "../styles/admin/EditJob.css";
 import JobSidebar from "./JobSidebar.jsx";
 import JobSidebarSearch from "./JobSidebarSearch.jsx";
@@ -150,7 +149,6 @@ export default function EditJob() {
   if (loading) {
     return (
       <>
-        <Headers />
         <div className="editjob-page">
           <div className="editjob-page__inner">
             <h1 className="editjob-page__title">Editar Vaga</h1>
@@ -163,8 +161,6 @@ export default function EditJob() {
 
   return (
     <>
-      <Headers />
-
       <div className="editjob-page">
         <div className="editjob-page__inner">
           <h1 className="editjob-page__title">Editar Vaga</h1>

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { Link } from "../../shared/navigation/router";
-import Headers from "../../shared/Headers";
 import {
   clearJobHistoryApi,
   fetchJobHistoryApi,
@@ -96,7 +95,6 @@ export default function JobHistory() {
 
   return (
     <>
-      <Headers />
       <section className="vn-dashboard-jobs">
         <div className="vn-dashboard-jobs__layout">
           <aside className="vn-dashboard-jobs__sidebar">
