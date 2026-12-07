@@ -146,6 +146,9 @@ export default function ComparePage() {
                 <Link className="vn-button vn-button--outline" href={`/dashboard/optimize?job=${selectedJobId}`}>
                   Otimizar o texto para esta vaga
                 </Link>
+                <Link className="vn-button vn-button--outline" href={`/dashboard/cover-letter?job=${selectedJobId}`}>
+                  Gerar carta para esta vaga
+                </Link>
               </div>
             </>
           )}

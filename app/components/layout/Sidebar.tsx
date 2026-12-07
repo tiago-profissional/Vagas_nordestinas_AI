@@ -9,6 +9,7 @@ import {
   FileText,
   GitCompareArrows,
   LogOut,
+  Mail,
   Plus,
   Sparkles,
   UserRound,
@@ -24,6 +25,7 @@ const menuItems = [
     icon: GitCompareArrows,
   },
   { label: "Otimizar currículo", href: "/dashboard/optimize", icon: Sparkles },
+  { label: "Carta de apresentação", href: "/dashboard/cover-letter", icon: Mail },
   { label: "Vagas", href: "/portal/jobs", icon: BriefcaseBusiness },
   {
     label: "Minhas Vagas",
