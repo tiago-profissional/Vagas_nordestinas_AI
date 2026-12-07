@@ -46,6 +46,15 @@ const SELF_CLAIM = /\b(trabalhei|atuei|estagiei|desenvolvi|implementei|criei|uti
 const WORK_HISTORY = /\b(trabalhei|atuei|estagiei|fui|i (have )?worked|i've worked|i served|i interned)\b/;
 const ABOUT_JOB = /\b(vaga|posicao|oportunidade|empresa|voces|cargo|anuncio|role|position|opportunity|company|your|job)\b/;
 
+/** Tira o título só quando a frase o trata como a vaga ("a vaga de X", "the X position"). */
+function dropAdvertisedTitle(sentence: string, title: string) {
+  if (!title) return sentence;
+  return sentence.split(title).reduce((done, after) => {
+    const referred = /(vaga|posição|cargo|oportunidade|função|position|role)( de| para| of| as)?\s*$/i.test(done) || /^\s*(position|role|opening)\b/i.test(after);
+    return `${done}${referred ? " " : title}${after}`;
+  });
+}
+
 /** Revisa frase por frase; o que não tem origem sai da carta e é avisado. */
 export function checkLetter(paragraphs: string[], profile: ResumeProfile, job: Job) {
   const resume = resumeSourceText(profile);
@@ -56,7 +65,8 @@ export function checkLetter(paragraphs: string[], profile: ResumeProfile, job: J
       const history = WORK_HISTORY.test(text);
       const aboutJob = !SELF_CLAIM.test(text) && (ABOUT_JOB.test(text) || (job.company && text.includes(plain(job.company))));
       // Citar a empresa e o cargo anunciados é normal; dizer que já trabalhou lá, não.
-      const facts = job.company && !history ? sentence.split(job.company).join(" ") : sentence;
+      const named = job.company && !history ? sentence.split(job.company).join(" ") : sentence;
+      const facts = dropAdvertisedTitle(named, job.title);
       const reasons = [
         ...(unknownMarker(sentence) ? ["marcação estranha"] : []),
         ...inventedFacts(facts, aboutJob ? `${resume}\n${jobSource(job)}` : resume, "past"),
