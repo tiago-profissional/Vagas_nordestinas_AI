@@ -24,6 +24,14 @@ type HeaderProps = {
   onMenuClick?: () => void;
 };
 
+// Os mesmos itens do menu lateral do /dashboard. "also" = telas que fazem parte de cada um.
+const RESUME_LINKS = [
+  { href: "/dashboard", label: "Meu currículo", also: ["/dashboard/review", "/dashboard/versions", "/dashboard/profile"] },
+  { href: "/dashboard/compare", label: "Comparar com vaga", also: ["/dashboard/compare-resume"] },
+  { href: "/dashboard/optimize", label: "Otimizar currículo", also: [] as string[] },
+  { href: "/dashboard/cover-letter", label: "Carta", also: [] as string[] },
+];
+
 function getInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
@@ -67,6 +75,11 @@ export default function Header({
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
+  const [resumeOpen, setResumeOpen] = useState(false);
+  const resumeRef = useRef<HTMLDivElement>(null);
+  const resumeButtonRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const hamburgerRef = useRef<HTMLButtonElement>(null);
   const user = useCurrentUser() as PortalUser | null;
   const displayName = user?.name || userName || "Minha conta";
   const firstName = displayName.split(/\s+/)[0];
@@ -85,10 +98,13 @@ export default function Header({
     pathname.startsWith("/portal/edit-job");
   const aiResumeActive =
     pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+  const isCurrent = (link: (typeof RESUME_LINKS)[number]) =>
+    pathname === link.href || link.also.includes(pathname);
 
   function closeMenus() {
     setMenuOpen(false);
     setAccountOpen(false);
+    setResumeOpen(false);
   }
 
   async function handleLogout() {
@@ -125,6 +141,38 @@ export default function Header({
     };
   }, [accountOpen]);
 
+  // Menu do celular: o foco entra nele ao abrir e Esc devolve ao botão.
+  useEffect(() => {
+    if (!menuOpen) return;
+    navRef.current?.querySelector("a")?.focus();
+    function handleKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      hamburgerRef.current?.focus();
+    }
+    document.addEventListener("keydown", handleKey);
+    return () => document.removeEventListener("keydown", handleKey);
+  }, [menuOpen]);
+
+  // Menu "AI Resume" (janelas estreitas): fecha ao clicar fora ou com Esc.
+  useEffect(() => {
+    if (!resumeOpen) return;
+    function handleClick(event: MouseEvent) {
+      if (!resumeRef.current?.contains(event.target as Node)) setResumeOpen(false);
+    }
+    function handleKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setResumeOpen(false);
+      resumeButtonRef.current?.focus();
+    }
+    document.addEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [resumeOpen]);
+
   function menuLinkClass(active: boolean) {
     return `vne-header__nav-link ${active ? "active" : ""}`;
   }
@@ -150,6 +198,7 @@ export default function Header({
         </Link>
 
         <nav
+          ref={navRef}
           id="menu-principal"
           className={`vne-header__nav ${menuOpen ? "is-open" : ""}`}
           aria-label="Navegação principal"
@@ -172,13 +221,53 @@ export default function Header({
             </Link>
           )}
 
-          <Link
-            href="/dashboard"
-            className={menuLinkClass(aiResumeActive)}
-            onClick={closeMenus}
+          {RESUME_LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={`${menuLinkClass(isCurrent(link))} is-resume`}
+              aria-current={isCurrent(link) ? "page" : undefined}
+              onClick={closeMenus}
+            >
+              {link.label}
+            </Link>
+          ))}
+
+          {/* Quando os quatro não cabem na linha, o CSS troca os links por este menu. */}
+          <div
+            className="vne-header__group"
+            ref={resumeRef}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setResumeOpen(false);
+            }}
           >
-            AI Resume
-          </Link>
+            <button
+              ref={resumeButtonRef}
+              type="button"
+              className={`${menuLinkClass(aiResumeActive)} vne-header__group-btn`}
+              aria-expanded={resumeOpen}
+              aria-controls="menu-ai-resume"
+              onClick={() => setResumeOpen((current) => !current)}
+            >
+              AI Resume <span aria-hidden="true">▾</span>
+            </button>
+            {resumeOpen && (
+              <ul id="menu-ai-resume" className="vne-header__group-menu">
+                {RESUME_LINKS.map((link) => (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      className={`vne-header__account-item ${isCurrent(link) ? "active" : ""}`}
+                      aria-current={isCurrent(link) ? "page" : undefined}
+                      onClick={closeMenus}
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
           <div className="vne-header__mobile-icons">
             <Link
@@ -346,6 +435,7 @@ export default function Header({
         </div>
 
         <button
+          ref={hamburgerRef}
           type="button"
           className={`vne-header__hamburger ${menuOpen ? "is-active" : ""}`}
           onClick={() => setMenuOpen((current) => !current)}
