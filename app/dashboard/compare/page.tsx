@@ -7,6 +7,7 @@ import { FiltersCard } from "./components/FiltersCard";
 import { RecommendedJobs } from "./components/RecommendedJobs";
 import { NextStepCard } from "./components/NextStepCard";
 import type { JobFilters, RankedJob, Resume } from "./data/types";
+import { sectionTitleClass } from "./data/styles";
 import { CompareError, EMPTY_FILTERS, fetchJobExplanation, fetchMatches, type JobExplanation } from "./lib/api";
 
 export default function ComparePage() {
@@ -113,7 +114,7 @@ export default function ComparePage() {
 
       {selectedJobId && (
         <section className="vn-card cmp-card" aria-live="polite">
-          <h2 className="vn-card-heading">
+          <h2 className={`${sectionTitleClass} vn-card-heading`}>
             Evidências da compatibilidade{selected ? `: ${selected.job.title}` : ""}
           </h2>
           {!explanation && !explanationError && <p>Carregando explicação...</p>}
