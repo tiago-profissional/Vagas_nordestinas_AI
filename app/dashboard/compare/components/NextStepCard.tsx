@@ -12,8 +12,8 @@ export function NextStepCard() {
           </h2>
 
           <p className="cmp-next__text">
-            Ao clicar em “Comparar”, você verá um relatório completo com
-            compatibilidade de skills, experiência e sugestões de melhoria.
+            Ao clicar em “Analisar compatibilidade”, você verá os trechos do seu
+            currículo e da vaga que combinam, e o que não foi encontrado.
           </p>
         </div>
       </div>

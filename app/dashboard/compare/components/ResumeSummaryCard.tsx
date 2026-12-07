@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import Card from "@/app/components/ui/Card";
 
 type ResumeSummaryCardProps = {
@@ -38,9 +40,9 @@ export function ResumeSummaryCard({
           </div>
         </div>
 
-        <button type="button" className="vn-button vn-button--outline">
+        <Link href="/dashboard/review" className="vn-button vn-button--outline">
           Ver detalhes do currículo
-        </button>
+        </Link>
       </div>
 
       <div className="cmp-summary__metrics">

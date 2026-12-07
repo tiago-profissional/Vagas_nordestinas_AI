@@ -22,10 +22,16 @@ const TERMS: string[][] = [
 
 const plain = (value: string) => value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const WORD_CHAR = /[a-z0-9+#]/;
+let lastRaw = "";
+let lastPlain = "";
+const plainCached = (value: string) => {
+  if (value !== lastRaw) [lastRaw, lastPlain] = [value, plain(value)];
+  return lastPlain;
+};
 
 /** Termo inteiro: "java" não é achado dentro de "javascript". */
 export function containsTerm(text: string, term: string) {
-  const haystack = plain(text);
+  const haystack = plainCached(text);
   const needle = plain(term.trim());
   if (!needle) return false;
   for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + 1)) {
@@ -105,4 +111,44 @@ export function applySuggestions(profile: ResumeProfile, job: { title: string; d
     skills = orderSkills(skills, wanted);
   }
   return { ...profile, skills };
+}
+
+/** Cobertura dos termos da vaga. O mínimo de 3 evita "100%" quando a vaga cita um termo só. */
+export function matchScore(present: number, absent: number) {
+  const total = present + absent;
+  return total === 0 ? 0 : Math.round((100 * present) / Math.max(total, 3));
+}
+
+const stripHtml = (value: string) => value.replace(/<(br|\/p|\/li|\/h\d)[^>]*>/gi, "\n").replace(/<[^>]*>/g, " ");
+
+/** Primeira frase do texto que cita o termo, para mostrar como evidência. */
+export function excerptFor(text: string, forms: string[]) {
+  const sentence = stripHtml(text).split(/\n|(?<=[.!?;])\s+/).find((part) => hasAny(part, forms));
+  const clean = (sentence ?? "").replace(/\s+/g, " ").trim();
+  return clean.length > 220 ? clean.slice(0, 217) + "..." : clean;
+}
+
+export type Evidence = { skill: string; resume_excerpt: string; resume_source: string; job_excerpt: string; job_source: string };
+
+/** Para cada termo encontrado, o trecho real do currículo e o da vaga. */
+export function explainMatch(profile: ResumeProfile, job: { title: string; description: string }) {
+  const comparison = compareWithJob(profile, job);
+  const evidence: Evidence[] = comparison.present.map((requirement) => {
+    const forms = TERMS.find((f) => f[0] === requirement.term) ?? [requirement.term];
+    const passage = passages(profile).find((p) => hasAny(p.text, forms));
+    const inTitle = hasAny(job.title, forms);
+    return {
+      skill: requirement.term,
+      resume_source: passage?.where ?? "Habilidades",
+      resume_excerpt: passage ? excerptFor(passage.text, forms) : profile.skills.find((s) => hasAny(s, forms)) ?? requirement.term,
+      job_source: inTitle ? "Título" : "Descrição",
+      job_excerpt: inTitle ? job.title : excerptFor(job.description, forms),
+    };
+  });
+  return {
+    score: matchScore(comparison.present.length, comparison.absent.length),
+    matched_skills: evidence,
+    missing_gaps: comparison.absent.map((r) => r.term),
+    disclaimer: comparison.disclaimer,
+  };
 }

@@ -30,6 +30,16 @@ export default function CompareResumePage() {
     if (!useCVStore.getState().resume) void loadCurrent();
   }, [loadCurrent]);
 
+  // Vindo de /dashboard/compare, a vaga escolhida já abre comparada
+  const resumeId = resume?.id;
+  useEffect(() => {
+    const jobId = new URLSearchParams(window.location.search).get("job");
+    if (!resumeId || !jobId || !/^mysql-[1-9]\d{0,9}$/.test(jobId)) return;
+    resumeRequest<Result>(`/${resumeId}/compare/${jobId}`, { method: "POST" })
+      .then(setResult)
+      .catch((error: Error) => setMessage(error.message));
+  }, [resumeId]);
+
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setMessage("");
