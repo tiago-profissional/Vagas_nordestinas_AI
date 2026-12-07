@@ -45,7 +45,7 @@ function Field({
 }
 
 const toOptions = (labels: Record<string, string>) =>
-  Object.entries(labels).map(([value, label]) => (
+  Object.entries(labels).filter(([value]) => value !== "nao_informado").map(([value, label]) => (
     <option key={value} value={value}>
       {label}
     </option>
@@ -68,21 +68,23 @@ export function FiltersCard({ filters, areas, onChange, onClear }: Props) {
           />
         </Field>
 
-        <Field id="f-area" label="Área profissional">
-          <select
-            id="f-area"
-            className={fieldClass}
-            value={filters.area}
-            onChange={(e) => onChange({ area: e.target.value })}
-          >
-            <option value="">Todas</option>
-            {areas.map((area) => (
-              <option key={area} value={area}>
-                {capitalize(area)}
-              </option>
-            ))}
-          </select>
-        </Field>
+        {areas.length > 0 && (
+          <Field id="f-area" label="Área profissional">
+            <select
+              id="f-area"
+              className={fieldClass}
+              value={filters.area}
+              onChange={(e) => onChange({ area: e.target.value })}
+            >
+              <option value="">Todas</option>
+              {areas.map((area) => (
+                <option key={area} value={area}>
+                  {capitalize(area)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
 
         <Field id="f-location" label="Localização">
           <input

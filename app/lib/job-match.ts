@@ -1,0 +1,102 @@
+/**
+ * Página "Comparar currículo com vaga" (/dashboard/compare): vagas do banco
+ * ordenadas pela cobertura dos termos no currículo CONFIRMADO. Só leitura.
+ */
+import type { RowDataPacket } from "mysql2/promise";
+
+import type { Contract, JobFilters as CompareFilters, RankedJob, Seniority, WorkMode } from "../dashboard/compare/data/types";
+import { getAuthPool } from "./auth";
+import { buildJobsQuery, likePattern, parseJobFilters } from "./job-filters";
+import { compareWithJob, matchScore } from "./resume-compare";
+import type { ResumeProfile } from "./resume-profile";
+
+const CANDIDATES = 100;
+const TOP = 5;
+
+type JobRow = RowDataPacket & {
+  id: number; title: string | null; company: string | null; description: string | null;
+  city: string | null; state: string | null; work_mode: string | null; seniority: string | null; employment_type: string | null;
+};
+
+const COLUMNS = "id, title, company, LEFT(description, 8000) AS description, city, state, work_mode, seniority, employment_type";
+const MODES: Record<string, string> = { remoto: "remote", hibrido: "hybrid", presencial: "onsite" };
+const CONTRACTS: Record<string, string> = { clt: "clt", pj: "pj", estagio: "internship" };
+
+const lower = (value: string | null) => (value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function toMode(value: string | null): WorkMode {
+  const text = lower(value);
+  if (/remot/.test(text)) return "remoto";
+  if (/hybrid|hibrid/.test(text)) return "hibrido";
+  return /on.?site|presencial/.test(text) ? "presencial" : "nao_informado";
+}
+
+function toSeniority(row: JobRow): Seniority {
+  const text = lower(`${row.seniority ?? ""} ${row.title ?? ""}`);
+  if (/\b(senior|sr)\b/.test(text)) return "senior";
+  if (/\b(pleno|mid.?level)\b/.test(text)) return "pleno";
+  return /\b(junior|jr)\b/.test(text) ? "junior" : "nao_informado";
+}
+
+function toContract(value: string | null): Contract {
+  const text = lower(value);
+  if (text === "clt" || text === "pj") return text;
+  return /intern|estag/.test(text) ? "estagio" : "nao_informado";
+}
+
+const asText = (html: string | null) => (html ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+const jobText = (row: JobRow) => ({ title: row.title ?? "", description: row.description ?? "" });
+
+export async function rankJobs(profile: ResumeProfile, params: URLSearchParams): Promise<RankedJob[]> {
+  const sort: CompareFilters["sort"] = params.get("sort") === "recentes" ? "recentes" : "match";
+  const filters = parseJobFilters(new URLSearchParams({
+    search: params.get("q") ?? "",
+    location: params.get("location") ?? "",
+    mode: MODES[params.get("mode") ?? ""] ?? "",
+    seniority: params.get("seniority") ?? "",
+    employmentType: CONTRACTS[params.get("contract") ?? ""] ?? "",
+  }));
+  const query = buildJobsQuery(filters, { salary: false });
+  // Para "mais compatíveis", o banco todo é pré-ordenado pelas habilidades da pessoa.
+  const skills = sort === "match" ? profile.skills.slice(0, 15) : [];
+  const orderBy = skills.length
+    ? `(${skills.map(() => "COALESCE(title LIKE ? OR description LIKE ?, 0)").join(" + ")}) DESC, ${query.orderBy}`
+    : query.orderBy;
+  const [rows] = await getAuthPool().query<JobRow[]>(
+    `SELECT ${COLUMNS} FROM jobs ${query.where} ORDER BY ${orderBy} LIMIT ${CANDIDATES}`,
+    [...query.params, ...skills.flatMap((s) => [likePattern(s), likePattern(s)]), ...query.orderParams],
+  );
+
+  const ranked = rows.map((row) => {
+    const { present, absent } = compareWithJob(profile, jobText(row));
+    const description = asText(row.description);
+    return {
+      job: {
+        id: `mysql-${row.id}`,
+        title: row.title ?? "",
+        company: row.company || "Empresa não informada",
+        city: row.city ?? "",
+        state: row.state ?? "",
+        area: "",
+        mode: toMode(row.work_mode),
+        seniority: toSeniority(row),
+        contract: toContract(row.employment_type),
+        skills: [],
+        description: description.length > 180 ? `${description.slice(0, 177)}...` : description,
+      },
+      score: matchScore(present.length, absent.length),
+      matched: present.map((r) => r.term),
+      missing: absent.map((r) => r.term),
+    };
+  });
+  // A ordenação do JS é estável: empates mantêm a ordem que veio do banco.
+  if (sort === "match") ranked.sort((a, b) => b.score - a.score || b.matched.length - a.matched.length);
+  return ranked.slice(0, TOP);
+}
+
+export async function findJobText(jobId: string) {
+  const id = /^(?:mysql-)?([1-9]\d{0,9})$/.exec(jobId)?.[1];
+  if (!id) return null;
+  const [rows] = await getAuthPool().execute<JobRow[]>(`SELECT ${COLUMNS} FROM jobs WHERE id = ? LIMIT 1`, [Number(id)]);
+  return rows[0] ? jobText(rows[0]) : null;
+}

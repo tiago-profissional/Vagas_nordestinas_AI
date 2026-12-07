@@ -243,3 +243,17 @@
     align-items: flex-start;
   }
 }
+.cmp-evidence {
+  margin-top: 16px;
+}
+
+.cmp-evidence h3 {
+  font-weight: 700;
+}
+
+.cmp-evidence__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
