@@ -10,6 +10,7 @@ import {
   GitCompareArrows,
   LogOut,
   Plus,
+  Sparkles,
   UserRound,
 } from "lucide-react";
 
@@ -22,6 +23,7 @@ const menuItems = [
     href: "/dashboard/compare",
     icon: GitCompareArrows,
   },
+  { label: "Otimizar currículo", href: "/dashboard/optimize", icon: Sparkles },
   { label: "Vagas", href: "/portal/jobs", icon: BriefcaseBusiness },
   {
     label: "Minhas Vagas",

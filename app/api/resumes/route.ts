@@ -2,7 +2,7 @@ import { after, NextResponse } from "next/server";
 
 import { MAX_CV_BODY_SIZE, readBodyWithLimit } from "../../lib/cv-upload-guards";
 import { checkResumeFile } from "../../lib/resume-files";
-import { createResume, deleteAllResumes, getResume, listResumes, noStore, processResume, requireConfirmation, requireResumeUser, ResumeError, resumeErrorResponse, resumeLimit, toPublicResume } from "../../lib/resumes";
+import { createResume, deleteAllResumes, getResume, listResumes, noStore, optimizedVersions, processResume, requireConfirmation, requireResumeUser, ResumeError, resumeErrorResponse, resumeLimit, toPublicResume } from "../../lib/resumes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +14,11 @@ export async function GET(request: Request) {
   try {
     const user = await requireResumeUser(request);
     const rows = await listResumes(user.id);
-    return NextResponse.json({ resumes: rows.map(toPublicResume) }, { headers: noStore });
+    const optimized = await optimizedVersions(user.id);
+    return NextResponse.json(
+      { resumes: rows.map((row) => ({ ...toPublicResume(row), optimized: optimized.has(row.version) })) },
+      { headers: noStore },
+    );
   } catch (error) {
     return resumeErrorResponse(error);
   }

@@ -45,7 +45,7 @@ function toContract(value: string | null): Contract {
 }
 
 const asText = (html: string | null) => (html ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-const jobText = (row: JobRow) => ({ title: row.title ?? "", description: row.description ?? "" });
+const jobText = (row: JobRow) => ({ title: row.title ?? "", company: row.company ?? "", description: row.description ?? "" });
 
 export async function rankJobs(profile: ResumeProfile, params: URLSearchParams): Promise<RankedJob[]> {
   const sort: CompareFilters["sort"] = params.get("sort") === "recentes" ? "recentes" : "match";
