@@ -79,7 +79,9 @@ if (!FAKE) {
   const prompt = fake.calls[before] || "";
   check("o pedido chegou ao Gemini falso", sent() === before + 1);
   check("nome, e-mail e telefone não são enviados", !/Maria|maria@|99999/.test(prompt));
-  check("vaga hostil não fecha o delimitador", (prompt.match(/<\/vaga>/g) || []).length === 1);
+  // Só o texto com os dados: a instrução fixa também cita os delimitadores.
+  const data = JSON.parse(prompt || "{}").contents?.[0]?.parts?.[0]?.text || "";
+  check("vaga hostil não fecha o delimitador", data.split("</vaga>").length === 2 && data.trimEnd().endsWith("</vaga>"));
   check("pedido manda só reformular", /Não acrescente realizações/.test(prompt));
   check("sugerir não grava nada", versions() === 1);
 
