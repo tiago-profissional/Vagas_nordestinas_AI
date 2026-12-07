@@ -11,6 +11,17 @@ import { resumeRequest, type SavedResume } from "../../store/useCVStore";
 import ConfirmedResume from "../shared31/ConfirmedResume";
 import JobPicker, { jobFromUrl } from "../shared31/JobPicker";
 
+// Nome da parte do currículo em português ("experience.0.period" vira "Experiência 1").
+const AREAS: Record<string, string> = {
+  name: "Nome", email: "E-mail", phone: "Telefone", location: "Cidade/estado",
+  summary: "Resumo", skills: "Habilidades", experience: "Experiência", education: "Formação",
+};
+function areaOf(field: string) {
+  const [area, index] = field.split(".");
+  const label = AREAS[area] || "Currículo";
+  return index === undefined ? label : `${label} ${Number(index) + 1}`;
+}
+
 type Result = {
   mode: "ai" | "rules";
   notice: string;
@@ -132,7 +143,7 @@ function Optimizer({ resume }: { resume: SavedResume }) {
           {result.gaps.length > 0 && (
             <section className="f31__card">
               <h2>Pontos a melhorar</h2>
-              {result.gaps.map((g, i) => <p key={i}><strong>{g.field}</strong>: {g.problem} {g.suggestion}</p>)}
+              {result.gaps.map((g, i) => <p key={i}><strong>{areaOf(g.field)}</strong>: {g.problem} {g.suggestion}</p>)}
               <p><Link className="vn-link" href="/dashboard/review">Editar o perfil</Link></p>
             </section>
           )}
