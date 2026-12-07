@@ -21,7 +21,6 @@ const menuItems = [
     label: "Comparar com vaga",
     href: "/dashboard/compare",
     icon: GitCompareArrows,
-    status: "Em produção",
   },
   { label: "Vagas", href: "/portal/jobs", icon: BriefcaseBusiness },
   {
@@ -77,9 +76,6 @@ export function Sidebar() {
                 className="vn-nav-item__icon"
               />
               <span className="vn-nav-item__label">{item.label}</span>
-              {"status" in item && item.status && (
-                <span className="vn-nav-item__status">{item.status}</span>
-              )}
             </>
           );
 
