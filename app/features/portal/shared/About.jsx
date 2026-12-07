@@ -1,11 +1,8 @@
-import Headers from "./Headers.jsx";
 import "../styles/shared/About.css";
 
 export default function About() {
   return (
     <>
-      <Headers />
-
       <main className="about-page">
         <section className="about-container">
           <h1 className="about-title">Sobre o Vagas Nordestinas</h1>

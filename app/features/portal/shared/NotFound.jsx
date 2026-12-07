@@ -1,5 +1,4 @@
 import { useNavigate } from "./navigation/router";
-import Headers from "./Headers.jsx";
 import "../styles/shared/NotFound.css";
 
 export default function NotFound() {
@@ -7,8 +6,6 @@ export default function NotFound() {
 
   return (
     <>
-      <Headers />
-
       <main className="notfound-page">
         <div className="notfound-box">
           <h1 className="notfound-code">404</h1>

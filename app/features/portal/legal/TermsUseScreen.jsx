@@ -1,15 +1,10 @@
 import { Link } from "../shared/navigation/router";
 
-import Headers from "../shared/Headers.jsx";
-import Footer from "../shared/Footer";
-
 import "../styles/legal/TermsUseScreen.css";
 
 export default function TermsUseScreen() {
   return (
     <div className="terms-page">
-      <Headers />
-
       <main>
         <section className="terms-hero">
           <div className="terms-hero-content">
@@ -615,7 +610,6 @@ export default function TermsUseScreen() {
         </div>
       </main>
 
-      <Footer />
     </div>
   );
 }

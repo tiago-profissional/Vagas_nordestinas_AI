@@ -8,7 +8,6 @@ import {
   nextApplicationStatuses,
 } from "@/app/lib/application-status";
 import { Link } from "../../shared/navigation/router";
-import Headers from "../../shared/Headers";
 import {
   deleteApplicationApi,
   fetchApplicationDetailApi,
@@ -168,7 +167,6 @@ export default function MinhasCandidaturas() {
 
   return (
     <>
-      <Headers />
       <section className="vn-dashboard-jobs">
         <div className="vn-dashboard-jobs__layout">
           <aside className="vn-dashboard-jobs__sidebar">

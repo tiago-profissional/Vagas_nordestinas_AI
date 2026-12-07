@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "../shared/navigation/router";
 import { requestNextAuth } from "../services/auth/authApi.js";
-import Headers from "../shared/Headers.jsx";
 import "../styles/auth/Signup.css";
 
 export default function ForgotPassword() {
@@ -40,7 +39,6 @@ export default function ForgotPassword() {
 
     return (
         <>
-          <Headers />
           <main className="auth-page">
               <form className="auth-form-card" onSubmit={sendEmail}>
                 <header className="auth-header">

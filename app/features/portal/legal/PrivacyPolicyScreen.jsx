@@ -1,8 +1,5 @@
 import { Link } from "../shared/navigation/router";
 
-import Headers from "../shared/Headers.jsx";
-import Footer from "../shared/Footer";
-
 import "../styles/legal/TermsUseScreen.css";
 
 // IMPORTANTE:
@@ -12,8 +9,6 @@ const PRIVACY_EMAIL = "privacidade@SEU-DOMINIO.com";
 export default function PrivacyPolicyScreen() {
   return (
     <div className="terms-page">
-      <Headers />
-
       <main>
         <section className="terms-hero">
           <div className="terms-hero-content">
@@ -703,7 +698,6 @@ export default function PrivacyPolicyScreen() {
         </div>
       </main>
 
-      <Footer />
     </div>
   );
 }

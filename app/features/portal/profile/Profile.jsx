@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "../shared/navigation/router";
 import toast from "react-hot-toast";
 
-import Headers from "../shared/Headers.jsx";
 import {
   fetchUserProfile,
   updateUserProfile,
@@ -266,7 +265,6 @@ export default function Profile() {
 
   return (
     <>
-      <Headers />
       <section className="vn-profile">
         <div className="vn-profile__layout">
           <aside className="vn-profile__sidebar">

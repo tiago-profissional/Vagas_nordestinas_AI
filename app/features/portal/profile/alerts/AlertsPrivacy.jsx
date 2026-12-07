@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { MAX_ALERTS_PER_USER, validateAlertInput } from "@/app/lib/job-alert-rules";
 import { Link } from "../../shared/navigation/router";
-import Headers from "../../shared/Headers";
 import {
   createJobAlertApi,
   deleteJobAlertApi,
@@ -118,7 +117,6 @@ export default function AlertsPrivacy() {
 
   return (
     <>
-      <Headers />
       <section className="vn-dashboard-jobs">
         <div className="vn-dashboard-jobs__layout">
           <aside className="vn-dashboard-jobs__sidebar">

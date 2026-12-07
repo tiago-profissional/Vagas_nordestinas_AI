@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "../shared/navigation/router";
 
-import Footer from "../shared/Footer.jsx";
-import Headers from "../shared/Headers.jsx";
 import "../styles/support/TicketsPage.css";
 import { fetchTickets } from "../services/support/ticketsApi";
 
@@ -280,7 +278,6 @@ function MyTickets() {
 
   return (
     <div className="tickets-page page-wrapper">
-      <Headers />
       <main className="tickets-content">
         <section className="tickets-title-section">
           <div className="tickets-title-row">
@@ -500,7 +497,6 @@ function MyTickets() {
           </button>
         </section>
       </main>
-      <Footer />
     </div>
   );
 }

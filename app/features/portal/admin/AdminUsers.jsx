@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "../shared/navigation/router";
 import toast from "react-hot-toast";
-import Headers from "../shared/Headers";
 import { fetchAllUsersForAdmin, changeUserRoleByAdmin } from "../services/profile/profileApi.js";
 import "../styles/admin/dashboardJobs.css";
 
@@ -37,7 +36,6 @@ export default function AdminUsers() {
 
   return (
     <>
-      <Headers />
       <section className="vn-dashboard-jobs">
         <div className="vn-dashboard-jobs__layout">
           <aside className="vn-dashboard-jobs__sidebar">
