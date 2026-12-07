@@ -10,11 +10,11 @@ export const PROFILE_UPDATED_EVENT = "profile:updated";
 function readStoredUser() {
   try {
     const raw = localStorage.getItem("user");
-    const stored = raw ? JSON.parse(raw) : {};
+    const stored = raw ? JSON.parse(raw) : null;
 
     return stored && typeof stored === "object"
       ? { ...stored, avatar_url: resolveAvatarUrl(stored.avatar_url) }
-      : {};
+      : null;
   } catch {
     return null;
   }
@@ -29,8 +29,17 @@ function readStoredUser() {
  */
 export function useCurrentUser() {
   const location = useLocation();
-  const [user, setUser] = useState(readStoredUser);
+  // Começa vazio, como no servidor, para a primeira renderização ser igual.
+  const [user, setUser] = useState(null);
   const lastPath = useRef(undefined);
+
+  useEffect(() => {
+    // Só depois de montar o navegador mostra quem estava logado.
+    queueMicrotask(() => {
+      const stored = readStoredUser();
+      if (stored) setUser((current) => current ?? stored);
+    });
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
