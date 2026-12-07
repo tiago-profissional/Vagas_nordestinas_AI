@@ -301,7 +301,7 @@ export async function requireConfirmation(request: Request) {
   if (body?.confirm !== DELETE_WORD) throw new ResumeError(`Para excluir, envie a confirmação "${DELETE_WORD}".`, 422);
 }
 
-async function audit(userId: number, version: number, action: "deleted" | "restored" | "account_deleted") {
+async function audit(userId: number, version: number, action: "deleted" | "restored" | "account_deleted" | "optimized") {
   await getAuthPool().execute("INSERT INTO portal_resume_audit (user_id, resume_version, action) VALUES (?, ?, ?)", [userId, version, action]);
 }
 
@@ -336,6 +336,46 @@ export async function restoreResume(userId: number, id: number) {
     [old.extracted_text, old.profile_json, old.tips_json, old.ai_score, old.confirmed_json, old.confirmed_at, old.confirmed_revision, newId, userId],
   );
   await audit(userId, old.version, "restored");
+  // A cópia de uma versão otimizada continua marcada como otimizada.
+  if ((await optimizedVersions(userId)).has(old.version)) await markOptimized(userId, newId);
+  return newId;
+}
+
+// ---------------------------------------------------------------- Fase 3.1
+
+/** Versões cujo perfil foi otimizado (o arquivo continua o original). */
+export async function optimizedVersions(userId: number) {
+  const [rows] = await getAuthPool().execute<(RowDataPacket & { resume_version: number })[]>(
+    "SELECT resume_version FROM portal_resume_audit WHERE user_id = ? AND action = 'optimized'",
+    [userId],
+  );
+  return new Set(rows.map((row) => Number(row.resume_version)));
+}
+
+async function markOptimized(userId: number, id: number) {
+  await audit(userId, (await getResume(userId, id)).version, "optimized");
+}
+
+/** Versão do próprio usuário que já foi confirmada; é a única que a 3.1 usa. */
+export async function getConfirmedVersion(userId: number, id: number) {
+  const row = await getResume(userId, id);
+  const profile = parseJson<ResumeProfile>(row.confirmed_json);
+  if (!profile) throw new ResumeError("Confirme seu currículo antes de continuar.", 409);
+  return { row, profile };
+}
+
+/** Versão nova, já confirmada, com o mesmo arquivo; a anterior fica intacta. */
+export async function createOptimizedVersion(userId: number, old: ResumeRow, profile: ResumeProfile) {
+  const bytes = await readResumeFile(old.stored_name);
+  if (!bytes) throw new ResumeError("O arquivo dessa versão não foi encontrado.", 409);
+  const newId = await createResume(userId, old.original_name, bytes, old.file_kind);
+  await getAuthPool().execute(
+    `UPDATE portal_resumes SET status = 'completed', extracted_text = ?, profile_json = ?, tips_json = ?, ai_score = ?,
+            confirmed_json = ?, confirmed_at = NOW(), confirmed_revision = 1
+     WHERE id = ? AND user_id = ?`,
+    [old.extracted_text, old.profile_json, old.tips_json, old.ai_score, JSON.stringify(profile), newId, userId],
+  );
+  await markOptimized(userId, newId);
   return newId;
 }
 

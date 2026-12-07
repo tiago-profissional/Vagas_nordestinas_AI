@@ -34,6 +34,7 @@ export type SavedResume = {
   canRetry: boolean
   confirmedAt: string | null
   createdAt: string
+  optimized?: boolean
 }
 
 type CVStore = {

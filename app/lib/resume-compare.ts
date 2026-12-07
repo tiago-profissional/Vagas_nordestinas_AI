@@ -9,7 +9,7 @@ export const COMPARE_DISCLAIMER =
   "A comparação procura termos da vaga no texto do currículo. Ela não mede sua capacidade nem indica chance de contratação.";
 
 // [nome exibido, ...outras formas de escrever]
-const TERMS: string[][] = [
+export const TERMS: string[][] = [
   ["JavaScript", "js"], ["TypeScript"], ["React", "react.js", "reactjs"], ["Next.js", "nextjs"], ["Node.js", "node", "nodejs"],
   ["Angular"], ["Vue", "vue.js", "vuejs"], ["HTML", "html5"], ["CSS", "css3"], ["Python"], ["Django"], ["Java"], ["Spring"],
   ["PHP"], ["Laravel"], ["C#", ".net", "asp.net"], ["C++"], ["Golang"], ["Ruby"], ["Kotlin"], ["Swift"], ["Flutter"],

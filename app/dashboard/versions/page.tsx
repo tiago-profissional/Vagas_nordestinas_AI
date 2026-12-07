@@ -85,6 +85,7 @@ export default function ResumeVersionsPage() {
         <article className="review__item" key={resume.id}>
           <h2>Versão {resume.version}{index === 0 ? " (atual)" : ""}</h2>
           <p>{resume.fileName} · {STATUS[resume.status]} · {new Date(resume.createdAt).toLocaleDateString("pt-BR")}{resume.confirmedAt ? " · confirmada" : ""}</p>
+          {resume.optimized && <p><strong>Perfil otimizado, arquivo original.</strong> O download traz o arquivo que você enviou, sem as reescritas.</p>}
           {resume.status === "completed" && <Button size="sm" variant="secondary" onClick={() => void open(resume)}>Ver perfil</Button>}
           <a className="vn-link" href={`/api/resumes/${resume.id}/file`}>Baixar arquivo</a>
           {resume.status === "completed" && index > 0 && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void restore(resume)}>Restaurar</Button>}

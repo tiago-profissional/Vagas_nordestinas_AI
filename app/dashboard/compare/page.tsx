@@ -143,6 +143,9 @@ export default function ComparePage() {
                 <Link className="vn-button vn-button--outline" href={`/dashboard/compare-resume?job=${selectedJobId}`}>
                   Ajustar o currículo para esta vaga
                 </Link>
+                <Link className="vn-button vn-button--outline" href={`/dashboard/optimize?job=${selectedJobId}`}>
+                  Otimizar o texto para esta vaga
+                </Link>
               </div>
             </>
           )}

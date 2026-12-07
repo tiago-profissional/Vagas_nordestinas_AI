@@ -1,0 +1,54 @@
+.f31 label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.f31 input[type="search"],
+.f31 input:not([type]),
+.f31 select,
+.f31 textarea {
+  border: 1px solid #d9c3ad;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #fff;
+}
+
+.f31__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.f31__card {
+  border: 1px solid #ecdcc9;
+  border-radius: 12px;
+  background: #fff;
+  padding: 16px;
+}
+
+.f31__card h2,
+.f31__card h3 {
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.f31__card p {
+  white-space: pre-wrap;
+  margin-bottom: 8px;
+}
+
+.f31 del {
+  background: #fde2e2;
+}
+
+.f31 ins {
+  background: #dcf5dc;
+  text-decoration: none;
+}
+
+.f31 textarea {
+  width: 100%;
+  min-height: 360px;
+}
