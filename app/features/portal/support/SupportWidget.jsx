@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { MAX_QUESTION } from "@/app/lib/help-search";
 import { Link, useNavigate } from "../shared/navigation/router";
@@ -6,41 +6,66 @@ import { useCurrentUser } from "../shared/hooks/useCurrentUser.js";
 import { setPendingQuestion } from "./help/pendingQuestion.js";
 import "../styles/support/SupportWidget.css";
 
+const SUGGESTIONS = [
+  "Como recupero minha senha?",
+  "Como envio meu currículo?",
+  "Como me candidato a uma vaga?",
+  "Como excluo minha conta?",
+];
+
 export default function SupportWidget() {
   const navigate = useNavigate();
   const user = useCurrentUser();
   const isAdmin = user?.role === "admin";
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState("");
-  const [asked, setAsked] = useState("");
-  const [result, setResult] = useState(null);
+  const [messages, setMessages] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const log = useRef(null);
+  const last = messages[messages.length - 1];
 
-  async function ask(event) {
-    event.preventDefault();
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [messages, loading, open]);
+
+  async function ask(text) {
+    const asked = text.trim();
+    if (loading || asked.length < 3) return;
+    const history = messages.map((m) => m.question).slice(-3);
     setLoading(true);
     setError("");
-    setResult(null);
+    setQuestion("");
     try {
       const response = await fetch("/api/support/help/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question: asked, history }),
       });
       const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(data?.message || "Muitas perguntas ou serviço indisponível. Tente mais tarde.");
-      setAsked(question.trim());
-      setResult(data);
+      if (!response.ok || !data) throw new Error(data?.message || "Muitas perguntas ou serviço indisponível. Tente mais tarde.");
+      setMessages((list) => [...list, { question: asked, result: data }]);
     } catch (failure) {
+      setQuestion(asked);
       setError(failure.message);
     } finally {
       setLoading(false);
     }
   }
 
+  function submit(event) {
+    event.preventDefault();
+    ask(question);
+  }
+
+  function onKeyDown(event) {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    ask(question);
+  }
+
   function openTicket() {
-    setPendingQuestion(asked || question.trim());
+    setPendingQuestion(question.trim() || last?.question || "");
     setOpen(false);
     navigate("/relatar-problema");
   }
@@ -50,49 +75,61 @@ export default function SupportWidget() {
       {open && (
         <section className="support-card support-card--help" role="dialog" aria-label="Ajuda">
           <div className="support-card-header">
-            <h2 className="support-card-title">Ajuda</h2>
+            <h2 className="support-card-title">Assistente de ajuda</h2>
             <button type="button" className="support-close-btn" onClick={() => setOpen(false)} aria-label="Fechar ajuda">✕</button>
           </div>
-          <form className="support-form" onSubmit={ask}>
-            <label className="support-label" htmlFor="help-question">Pergunte sobre o uso do portal</label>
+
+          <div className="support-chat" ref={log} aria-live="polite">
+            <p className="support-bubble">Olá! Pergunte sobre o uso do portal.</p>
+            {messages.length === 0 && !loading && (
+              <div className="support-suggestions">
+                {SUGGESTIONS.map((text) => (
+                  <button key={text} type="button" className="support-attach-btn" onClick={() => ask(text)}>{text}</button>
+                ))}
+              </div>
+            )}
+            {messages.map(({ question: asked, result }, index) => (
+              <div key={index} className="support-turn">
+                <p className="support-bubble support-bubble--user">{asked}</p>
+                <div className="support-bubble">
+                  <p>{result.answer}</p>
+                  {result.sources.length > 0 && (
+                    <ul className="support-sources">
+                      {result.sources.map((source) => (
+                        <li key={source.slug}>
+                          Fonte: <Link to={`/ajuda/${source.slug}`} onClick={() => setOpen(false)}>{source.title}</Link>
+                          <small> (revisado em {source.reviewedAt.split("-").reverse().join("/")})</small>
+                          {result.ambiguous && <p>{source.excerpt}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            ))}
+            {loading && <p className="support-bubble">Procurando...</p>}
+          </div>
+
+          {error && <p role="alert">{error}</p>}
+          <form className="support-chat-form" onSubmit={submit}>
+            <label className="support-visually-hidden" htmlFor="help-question">Sua pergunta</label>
             <textarea
               id="help-question"
               className="support-textarea"
+              rows={2}
               value={question}
               maxLength={MAX_QUESTION}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ex.: como recupero minha senha?"
-              required
+              onKeyDown={onKeyDown}
+              placeholder="Escreva sua pergunta"
             />
-            <button type="submit" className="support-submit-btn" disabled={loading || question.trim().length < 3}>
-              {loading ? "Procurando..." : "Perguntar"}
-            </button>
+            <button type="submit" className="support-submit-btn" disabled={loading || question.trim().length < 3}>Enviar</button>
           </form>
-          <div aria-live="polite">
-            {error && <p role="alert">{error}</p>}
-            {result && <p>{result.answer}</p>}
-            {result?.sources?.length > 0 && (
-              <>
-                <p className="support-label">Fontes</p>
-                <ul>
-                  {result.sources.map((source) => (
-                    <li key={source.slug}>
-                      <Link to={`/ajuda/${source.slug}`} onClick={() => setOpen(false)}>{source.title}</Link>
-                      <small> (versão {source.version}, revisado em {source.reviewedAt.split("-").reverse().join("/")})</small>
-                      {result.ambiguous && <p>{source.excerpt}</p>}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
-          <p>
-            <button type="button" className="support-attach-btn" onClick={openTicket}>
-              {result && !result.answered ? "Abrir chamado com minha pergunta" : "Falar com o suporte"}
-            </button>
-          </p>
+          <button type="button" className="support-attach-btn" onClick={openTicket}>
+            {last && !last.result.answered ? "Abrir chamado com minha pergunta" : "Falar com o suporte"}
+          </button>
           <p className="support-metadata-note">
-            Respostas vêm só dos <Link to="/ajuda" onClick={() => setOpen(false)}>artigos de ajuda</Link>. A ajuda não vê sua conta.
+            Respostas baseadas nos <Link to="/ajuda" onClick={() => setOpen(false)}>artigos de ajuda</Link> e podem ser geradas por IA (Google Gemini). Não escreva dados pessoais. O assistente não vê sua conta.
             {isAdmin && <> <Link to="/tickets" onClick={() => setOpen(false)}>Painel de chamados</Link></>}
           </p>
         </section>
