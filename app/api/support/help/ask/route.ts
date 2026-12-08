@@ -2,7 +2,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { NextResponse } from "next/server";
 
 import { HELP_ARTICLES } from "../../../../lib/help-articles";
-import { buildHelpPrompt, HELP_SYSTEM, parseHelpAnswer, readHistory } from "../../../../lib/help-ai";
+import { aiErrorCode, buildHelpPrompt, HELP_SYSTEM, parseHelpAnswer, readHistory } from "../../../../lib/help-ai";
 import { answerQuestion, isUsable, validateQuestion } from "../../../../lib/help-search";
 import { consumeRateLimit, getClientIp, tooManyRequestsResponse } from "../../../../lib/rate-limit";
 import { geminiOptions } from "../../../../lib/resume-guard";
@@ -31,9 +31,11 @@ async function askAi(question: string, history: string[]) {
       geminiOptions(process.env, 10_000),
     );
     const result = await model.generateContent(buildHelpPrompt(question, history, articles));
-    return parseHelpAnswer(JSON.parse(result.response.text()), question, articles);
+    const answer = parseHelpAnswer(JSON.parse(result.response.text()), question, articles);
+    if (!answer) console.warn("Help AI failed:", "RESPOSTA_RECUSADA");
+    return answer;
   } catch (error) {
-    console.error("Help AI failed:", error instanceof Error ? error.name : "UNKNOWN");
+    console.error("Help AI failed:", aiErrorCode(error));
     return null;
   }
 }

@@ -29,6 +29,18 @@ Devolva apenas JSON: {"answered": boolean, "answer": string, "sources": ["slug d
 /** Tira CPF, e-mail, telefone e links antes de o texto sair para a IA. */
 export const hideData = (text: string) => redact(text.replace(CPF, "[cpf]"), "");
 
+/** Código curto para o log. Nunca inclui a mensagem do erro, que traz o endereço da chamada. */
+export function aiErrorCode(error: unknown): string {
+  const info = (error ?? {}) as { status?: unknown; message?: unknown; response?: unknown };
+  if (typeof info.status === "number") return `HTTP_${info.status}`;
+  if (error instanceof SyntaxError) return "JSON_INVALIDO";
+  const message = typeof info.message === "string" ? info.message : "";
+  if (message.includes("Request aborted")) return "TEMPO_ESGOTADO";
+  if (info.response) return "RESPOSTA_BLOQUEADA";
+  if (message.includes("Error fetching from")) return "SEM_CONEXAO";
+  return "DESCONHECIDO";
+}
+
 /** Perguntas anteriores vindas do navegador. Só texto do visitante, limitado. */
 export function readHistory(body: unknown): string[] {
   const raw = typeof body === "object" && body !== null ? (body as Record<string, unknown>).history : undefined;
