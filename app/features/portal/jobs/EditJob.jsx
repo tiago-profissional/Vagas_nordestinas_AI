@@ -45,10 +45,9 @@ export default function EditJob() {
         setLoading(true);
         setError("");
 
-        const [job, jobsResult] = await Promise.all([
-          getJobById(id),
-          getJobsByUser(),
-        ]);
+        const [job, jobsResult] = await (id
+          ? Promise.all([getJobById(id), getJobsByUser()])
+          : Promise.reject(new Error("ID da vaga não encontrado.")));
 
         setFormData({
           title: job?.title || "",
@@ -70,13 +69,6 @@ export default function EditJob() {
       } finally {
         setLoading(false);
       }
-    }
-
-    if (!id) {
-      toast.error("ID da vaga não encontrado.");
-      setError("ID da vaga não encontrado.");
-      setLoading(false);
-      return;
     }
 
     loadJob();

@@ -119,20 +119,15 @@ export default function Home({ loadJobs }) {
     };
   }, [detailOpen]);
 
+  // Sem vaga na URL, esquece o detalhe anterior. "Carregando" é calculado abaixo.
+  if (!id && jobDetail.id !== null) {
+    setJobDetail({ id: null, job: null, loading: false, error: null, notFound: false });
+  }
+
   useEffect(() => {
-    if (!id) {
-      setJobDetail({
-        id: null,
-        job: null,
-        loading: false,
-        error: null,
-        notFound: false,
-      });
-      return undefined;
-    }
+    if (!id) return undefined;
 
     const controller = new AbortController();
-    setJobDetail({ id, job: null, loading: true, error: null, notFound: false });
 
     getJobById(id, { signal: controller.signal })
       .then((job) => {
