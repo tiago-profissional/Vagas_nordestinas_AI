@@ -9,19 +9,11 @@ export default function AdminUsers() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadUsers();
+    fetchAllUsersForAdmin()
+      .then((data) => setUsers(data || []))
+      .catch((error) => toast.error(error.message || "Erro ao carregar utilizadores."))
+      .finally(() => setLoading(false));
   }, []);
-
-  async function loadUsers() {
-    try {
-      const data = await fetchAllUsersForAdmin();
-      setUsers(data || []);
-    } catch (error) {
-      toast.error(error.message || "Erro ao carregar utilizadores.");
-    } finally {
-      setLoading(false);
-    }
-  }
 
   async function handleRoleChange(userId, newRole) {
     const loadingToast = toast.loading("A atualizar permissão...");

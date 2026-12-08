@@ -1,21 +1,18 @@
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Link } from "../shared/navigation/router";
 
 import "../styles/legal/TermsConsentModal.css";
 
 const CONSENT_KEY = "vagas_nordestinas_terms_accepted";
 
+const subscribe = () => () => {};
+const needsConsent = () => localStorage.getItem(CONSENT_KEY) !== "true";
+
 export default function TermsConsentModal() {
-  const [open, setOpen] = useState(false);
+  // No servidor não há localStorage: a janela só aparece no navegador.
+  const pending = useSyncExternalStore(subscribe, needsConsent, () => false);
+  const [dismissed, setDismissed] = useState(false);
   const [accepted, setAccepted] = useState(false);
-
-  useEffect(() => {
-    const alreadyAccepted = localStorage.getItem(CONSENT_KEY);
-
-    if (alreadyAccepted !== "true") {
-      setOpen(true);
-    }
-  }, []);
 
   function handleAccept() {
     if (!accepted) {
@@ -23,14 +20,14 @@ export default function TermsConsentModal() {
     }
 
     localStorage.setItem(CONSENT_KEY, "true");
-    setOpen(false);
+    setDismissed(true);
   }
 
   function handleExit() {
-    setOpen(false);
+    setDismissed(true);
   }
 
-  if (!open) {
+  if (!pending || dismissed) {
     return null;
   }
 
