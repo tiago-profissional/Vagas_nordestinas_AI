@@ -77,3 +77,34 @@ id_ed25519
 
 # Curriculos enviados (privados)
 /storage/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Next.js em qualquer pasta
+.next/
+
+# Dumps e copias de banco (as migrations .sql continuam versionadas)
+*.dump
+*.sql.gz
+*dump*.sql
+*backup*.sql
+*.sqlite
+*.sqlite3
+*.bak
+
+# Curriculos e outros documentos com dados pessoais
+storage/
+uploads/
+*.pdf
+*.doc
+*.docx
+*.odt
+
+# Instaladores
+*.msi
+*.exe
