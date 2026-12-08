@@ -1,8 +1,7 @@
 /**
- * Card #72, primeira versão sem IA: busca por relevância (TF-IDF) nos artigos
- * e resposta com um trecho literal, sempre com a fonte. Nada é gerado.
- * Para usar um modelo de IA no futuro, substitua `composeAnswer`, mantendo a
- * regra de só responder com fontes recuperadas. Módulo puro.
+ * Card #72, modo sem IA: busca por relevância (TF-IDF) nos artigos e resposta
+ * com um trecho literal, sempre com a fonte. Nada é gerado. É o plano B do
+ * chat com IA (`help-ai.ts`). Módulo puro.
  */
 import type { HelpArticle } from "./help-articles";
 
@@ -69,13 +68,13 @@ function rank(query: string[], articles: HelpArticle[]): Scored[] {
     .sort((a, b) => b.score - a.score);
 }
 
-function toSource(article: HelpArticle, query: string[]): Source {
+export function toSource(article: HelpArticle, query: string[]): Source {
   const hits = (text: string) => { const words = new Set(tokenize(text)); return query.filter((t) => words.has(t)).length; };
   const excerpt = [...article.paragraphs].sort((a, b) => hits(b) - hits(a))[0];
   return { slug: article.slug, title: article.title, version: article.version, reviewedAt: article.reviewedAt, excerpt };
 }
 
-const NO_EVIDENCE = "Não encontrei essa resposta nos artigos de ajuda. Você pode abrir um chamado com a sua pergunta.";
+export const NO_EVIDENCE = "Não encontrei essa resposta nos artigos de ajuda. Você pode abrir um chamado com a sua pergunta.";
 
 function composeAnswer(sources: Source[], ambiguous: boolean) {
   return ambiguous

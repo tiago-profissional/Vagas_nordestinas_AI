@@ -288,10 +288,93 @@
 
 
 .support-card--help {
-  max-height: min(70vh, 560px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: min(72vh, 580px);
   overflow-y: auto;
   color: var(--cor-texto, #191815);
   font-size: 0.875rem;
+}
+
+.support-chat {
+  flex: 1;
+  min-height: 120px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.support-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.support-bubble {
+  align-self: flex-start;
+  max-width: 90%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background-color: var(--cor-superficie-suave, #fffaf4);
+  border: 1px solid var(--cor-borda, #e8d8c6);
+  overflow-wrap: anywhere;
+}
+
+.support-bubble p {
+  margin: 0;
+}
+
+.support-bubble--user {
+  align-self: flex-end;
+  background-color: var(--cor-fundo, #fff5ea);
+  white-space: pre-wrap;
+}
+
+.support-sources {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.78rem;
+}
+
+.support-sources a {
+  text-decoration: underline;
+}
+
+.support-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.support-chat-form {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.support-chat-form .support-textarea {
+  flex: 1;
+  min-height: 52px;
+  resize: none;
+}
+
+.support-chat-form .support-submit-btn {
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0 14px;
+}
+
+.support-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .help-page {
