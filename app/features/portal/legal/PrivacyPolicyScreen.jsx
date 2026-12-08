@@ -28,7 +28,7 @@ export default function PrivacyPolicyScreen() {
         <div className="terms-container">
           <div className="terms-update">
             <strong>Última atualização:</strong>{" "}
-            22 de setembro de 2026.
+            8 de dezembro de 2026.
           </div>
 
           <section className="terms-card">
@@ -372,6 +372,25 @@ export default function PrivacyPolicyScreen() {
 
           <section className="terms-card">
             <h2>12. Suporte, tickets e RAG</h2>
+
+            <p>
+              <strong>Chat de ajuda:</strong> quando a inteligência
+              artificial está ligada, a pergunta digitada no chat e
+              até 3 perguntas anteriores da mesma conversa são
+              enviadas ao Google Gemini para gerar a resposta.
+            </p>
+
+            <p>
+              Antes do envio, o sistema tenta remover CPF, e-mail,
+              telefone e links. Outras informações, como nome ou
+              endereço, não são removidas. Não escreva dados pessoais
+              no chat.
+            </p>
+
+            <p>
+              O Vagas Nordestinas não grava essas perguntas no banco
+              de dados.
+            </p>
 
             <p>
               Dados enviados ao suporte poderão ser utilizados para
