@@ -2,6 +2,7 @@ import mammoth from "mammoth";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { NextResponse } from "next/server";
 
+import { allowsResumeAi } from "./consents";
 import { AuthConfigurationError, getAuthPool, getSessionUser } from "./auth";
 import { UploadRejectedError, withTimeout } from "./cv-upload-guards";
 import { consumeRateLimit, tooManyRequestsResponse } from "./rate-limit";
@@ -211,7 +212,11 @@ export async function createResume(userId: number, originalName: string, bytes: 
 async function analyze(row: ResumeRow) {
   const bytes = await readResumeFile(row.stored_name);
   if (!bytes) return { error: "file_missing" as const };
+  // Consultado na hora do envio: quem retirou a autorização não é enviado.
+  const allowed = await allowsResumeAi(Number(row.user_id));
   if (row.file_kind === "pdf") {
+    if (!process.env.GEMINI_API_KEY) return { error: "pdf_needs_ai" as const };
+    if (!allowed) return { error: "needs_consent" as const };
     const ai = await analyzeWithAi({ pdf: bytes }).catch(() => "failed" as const);
     if (ai === null) return { error: "pdf_needs_ai" as const };
     if (ai === "failed") return { error: "ai_failed" as const };
@@ -226,8 +231,8 @@ async function analyze(row: ResumeRow) {
   const problem = checkResumeText(text);
   if (problem) return { error: problem };
   if (text.length > MAX_TEXT_CHARS) return { error: "too_large" as const };
-  // IA quando houver; se falhar ou responder fora do formato, leitura por regras.
-  const ai = await analyzeWithAi({ text }).catch(() => null);
+  // IA só com autorização; sem ela, ou se a IA falhar, leitura por regras.
+  const ai = allowed ? await analyzeWithAi({ text }).catch(() => null) : null;
   if (ai) return { text, ...ai };
   const profile = extractProfileFromText(text);
   return profile ? { text, profile, tips: [] as ResumeTip[], score: null } : { error: "unreadable" as const };
@@ -247,6 +252,8 @@ export async function processResume(id: number) {
     const result = await analyze(rows[0]);
     if ("error" in result) {
       await pool.execute("UPDATE portal_resumes SET status = 'failed', error_code = ? WHERE id = ?", [result.error ?? "internal", id]);
+      // Falta de autorização não gasta uma das tentativas.
+      if (result.error === "needs_consent") await pool.execute("UPDATE portal_resumes SET attempts = attempts - 1 WHERE id = ? AND attempts > 0", [id]);
       return;
     }
     await pool.execute(

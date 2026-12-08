@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 
 import ActionButtons from "./ActionButtons";
+import AiConsent from "./shared31/AiConsent";
 import { UploadZone } from "./UploadZone";
 import { ResumeStatus } from "./ResumeStatus";
 import { ExtractedInfo } from "./ExtractedInfo";
@@ -26,6 +27,9 @@ export default function DashboardPage() {
   return (
     <div className="vn-page vn-stack">
       <ActionButtons />
+
+      {/* Antes do envio: a pessoa decide se o currículo vai para a IA. */}
+      <AiConsent />
 
       {/* Primeira linha */}
       <div className="vn-grid vn-grid--split">

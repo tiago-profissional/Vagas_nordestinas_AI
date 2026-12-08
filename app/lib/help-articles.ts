@@ -44,8 +44,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
   article("curriculo", "Como enviar meu currículo para análise", ["curriculo", "cv", "pdf", "docx", "upload", "analise", "arquivo"], [
     "Abra Meu currículo, escolha um arquivo PDF ou DOCX com até 5 MB e envie. É preciso estar com a conta aberta.",
     "Use um documento com texto selecionável. Fotos ou imagens do currículo podem não ser lidas.",
+    "A inteligência artificial (Google Gemini) só recebe o currículo se você autorizar na própria tela. Sem autorização, o DOCX é lido por regras e o PDF não é lido.",
     "Depois da leitura, revise e confirme o perfil encontrado. Comparar com vaga e Otimizar currículo usam o perfil confirmado.",
-  ], 2),
+  ], 3),
   article("excluir-conta", "Como excluir minha conta", ["excluir", "apagar", "deletar", "remover", "conta", "dados", "privacidade", "lgpd"], [
     "Abra o Perfil, vá até Excluir conta e confirme. A exclusão remove sua conta, currículos, vagas salvas ou publicadas por você, candidaturas e chamados e não pode ser desfeita.",
   ], 2),

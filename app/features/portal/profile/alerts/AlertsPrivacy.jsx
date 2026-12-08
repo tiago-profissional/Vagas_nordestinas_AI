@@ -23,6 +23,11 @@ const CONSENTS = [
     title: "Usar meus dados em recomendações e IA",
     text: "Permite usar perfil e atividade para sugerir vagas. Opcional e separado dos Termos de Uso.",
   },
+  {
+    type: "resume_ai",
+    title: "Usar inteligência artificial no meu currículo",
+    text: "Permite enviar o currículo ao Google Gemini para análise, otimização e carta. Desligar impede novos envios.",
+  },
 ];
 
 const WORK_MODELS = { remote: "Remoto", hybrid: "Híbrido", onsite: "Presencial" };

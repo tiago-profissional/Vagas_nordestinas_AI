@@ -13,6 +13,7 @@ import {
   UploadRejectedError,
   withTimeout,
 } from "../../lib/cv-upload-guards";
+import { allowsResumeAi } from "../../lib/consents";
 import { consumeRateLimit } from "../../lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -129,6 +130,11 @@ export async function POST(request: Request) {
     const user = await getSessionUser(request);
     if (!user) {
       return jsonError("Entre na sua conta para analisar o currículo.", 401);
+    }
+
+    stage = "autorização";
+    if (!(await allowsResumeAi(user.id))) {
+      return jsonError("Autorize o uso da IA em Alertas e Privacidade para analisar o currículo.", 403);
     }
 
     stage = "limite de uso";
