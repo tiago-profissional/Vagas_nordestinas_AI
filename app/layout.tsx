@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { connection } from "next/server";
 import "./globals.css";
 import "./css/ui.css";
 import "./css/layout.css";
@@ -8,9 +9,13 @@ type RootLayoutProps = {
   children: ReactNode;
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: RootLayoutProps) {
+  // A página precisa ser montada a cada pedido para receber o nonce da CSP
+  // (proxy.ts). Página gerada no build ficaria sem nonce e não rodaria.
+  await connection();
+
   return (
     <html lang="pt-BR">
       <body>{children}</body>
