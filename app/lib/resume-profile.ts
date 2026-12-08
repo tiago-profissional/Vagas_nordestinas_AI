@@ -31,6 +31,7 @@ export const RESUME_ERRORS = {
   too_large: "O currículo é grande demais. Envie um arquivo menor.",
   pdf_needs_ai: "A leitura de PDF está indisponível agora. Envie o currículo em DOCX.",
   ai_failed: "A análise não terminou. Tente de novo em alguns minutos.",
+  needs_consent: "Para ler um PDF é preciso autorizar o uso da IA. Autorize e tente de novo, ou envie o currículo em DOCX.",
   file_missing: "O arquivo não foi encontrado. Envie o currículo novamente.",
   timeout: "O processamento demorou demais. Tente de novo.",
   internal: "Não foi possível processar o currículo. Tente de novo.",

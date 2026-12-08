@@ -2,7 +2,7 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 import { readBodyWithLimit } from "./cv-upload-guards";
-import { hasConsent } from "./consents";
+import { allowsResumeAi } from "./consents";
 import { consumeRateLimit } from "./rate-limit";
 import { geminiOptions } from "./resume-guard";
 import { ResumeError } from "./resumes";
@@ -13,7 +13,7 @@ const TIMEOUT_MS = 25_000;
 
 export const AI_NOTICES = {
   no_key: "A IA não está ativada neste servidor. Mostrando o modo por regras.",
-  no_consent: "Para usar a IA, ligue o consentimento de recomendações/IA em Alertas e Privacidade. Mostrando o modo por regras.",
+  no_consent: "Sem o seu consentimento, nada é enviado à IA. Você pode autorizar nesta tela. Mostrando o modo por regras.",
   daily_limit: `Você usou a IA ${AI_DAILY_LIMIT} vezes hoje. Mostrando o modo por regras.`,
   failed: "A IA não respondeu agora. Mostrando o modo por regras; tente de novo mais tarde.",
 } as const;
@@ -24,7 +24,7 @@ export const AI_NOTICES = {
  */
 export async function aiBlockReason(userId: number, kind: "optimize" | "letter") {
   if (!process.env.GEMINI_API_KEY) return "no_key" as const;
-  if (!(await hasConsent(userId, "recommendations").catch(() => false))) return "no_consent" as const;
+  if (!(await allowsResumeAi(userId))) return "no_consent" as const;
   return consumeRateLimit(`ai-${kind}:${userId}`, AI_DAILY_LIMIT, DAY_MS).allowed ? null : ("daily_limit" as const);
 }
 

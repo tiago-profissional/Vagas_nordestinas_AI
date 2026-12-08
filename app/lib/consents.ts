@@ -9,10 +9,11 @@ import { getAuthPool } from "./auth";
  * recente. Sem nenhuma linha = não consentiu (opt-in).
  *
  * history          -> guardar o histórico de vagas vistas (#55)
- * recommendations  -> usar os dados em recomendações/IA (#57)
+ * recommendations  -> usar perfil e atividade para sugerir vagas (#57)
  * alerts           -> receber alertas de vagas por e-mail (#57)
+ * resume_ai        -> enviar o currículo ao Google Gemini (análise, otimização e carta)
  */
-export const CONSENT_TYPES = ["history", "recommendations", "alerts"] as const;
+export const CONSENT_TYPES = ["history", "recommendations", "alerts", "resume_ai"] as const;
 export type ConsentType = (typeof CONSENT_TYPES)[number];
 
 export function isConsentType(value: unknown): value is ConsentType {
@@ -69,6 +70,9 @@ export async function hasConsent(userId: number, type: ConsentType) {
   );
   return Number(rows[0]?.granted) === 1;
 }
+
+/** Sem o "sim" (ou se a consulta falhar), nada do currículo sai para a IA. */
+export const allowsResumeAi = (userId: number) => hasConsent(userId, "resume_ai").catch(() => false);
 
 /** Registra um aceite ou uma revogação. Não grava se o estado não mudou. */
 export async function setConsent(userId: number, type: ConsentType, granted: boolean) {

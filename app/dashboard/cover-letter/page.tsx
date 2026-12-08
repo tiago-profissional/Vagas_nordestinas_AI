@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/Button";
 import { resumeRequest, type SavedResume } from "../../store/useCVStore";
+import AiConsent from "../shared31/AiConsent";
 import ConfirmedResume from "../shared31/ConfirmedResume";
 import JobPicker, { jobFromUrl } from "../shared31/JobPicker";
 
@@ -68,6 +69,7 @@ function Letter({ resume }: { resume: SavedResume }) {
   return (
     <>
       <p>Usando a versão {resume.version} confirmada.</p>
+      <AiConsent />
       <JobPicker selected={job} onSelect={(next) => { setJob(next); setResult(null); }} />
       <div className="f31__row">
         <label>

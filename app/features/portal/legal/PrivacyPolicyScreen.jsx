@@ -273,6 +273,30 @@ export default function PrivacyPolicyScreen() {
               O usuário poderá corrigir as informações extraídas
               antes de utilizá-las em outras funcionalidades.
             </p>
+
+            <p>
+              <strong>Envio ao Google Gemini:</strong> o currículo só é
+              enviado se você autorizar. Na análise, vai o arquivo PDF
+              ou o texto do DOCX inteiro, com nome, contatos e tudo o
+              que estiver nele. Na otimização e na carta de
+              apresentação, vão trechos do perfil confirmado e o texto
+              da vaga, e o sistema tenta remover antes o nome, o
+              e-mail, o telefone e os links.
+            </p>
+
+            <p>
+              Sem a autorização, nada do currículo é enviado: o DOCX é
+              lido por regras no próprio sistema, o PDF não é lido, e a
+              otimização e a carta usam o modo sem IA.
+            </p>
+
+            <p>
+              Você pode retirar a autorização quando quiser, nas telas
+              do currículo ou em Alertas e Privacidade. A retirada
+              impede novos envios, mas não desfaz os já feitos. Para
+              apagar o que o sistema guarda, exclua o currículo ou a
+              conta.
+            </p>
           </section>
 
           <section className="terms-card">
