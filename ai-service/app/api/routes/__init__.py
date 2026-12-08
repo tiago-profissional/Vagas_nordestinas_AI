@@ -1,0 +1,1 @@
+"""Rotas de inteligência artificial."""

@@ -1,0 +1,551 @@
+"""import json
+import math
+import re
+from datetime import datetime
+from typing import Any, Dict, List, Tuple
+
+from google import genai
+from google.genai import types
+
+from app.core.config import settings
+from app.db.database import _pool
+from app.services.embedding_service import EMBEDDING_MODEL
+
+EXPLANATION_MODEL = "gemini-2.5-flash"
+SCORE_VERSION = "v1.0"
+
+_client = genai.Client(api_key=settings.gemini_api_key)
+
+TECH_KEYWORDS = {
+    "python", "fastapi", "react", "next.js", "nextjs", "typescript", "javascript",
+    "node.js", "nodejs", "mysql", "mongodb", "php", "html", "css", "tailwind",
+    "docker", "git", "github actions", "linux", "sql", "rest", "api", "aws",
+    "gcp", "azure", "pytest", "ci/cd", "c", "c++", "java", "spring", "laravel",
+}
+
+
+def _cosine_similarity(vec_a: List[float], vec_b: List[float]) -> float:
+    if not vec_a or not vec_b or len(vec_a) != len(vec_b):
+        return 0.0
+    dot = sum(a * b for a, b in zip(vec_a, vec_b))
+    norm_a = math.sqrt(sum(a * a for a in vec_a))
+    norm_b = math.sqrt(sum(b * b for b in vec_b))
+    if norm_a == 0.0 or norm_b == 0.0:
+        return 0.0
+    return max(0.0, min(1.0, dot / (norm_a * norm_b)))
+
+
+def _extract_keywords(text: str) -> set[str]:
+    lowered = text.lower()
+    found = set()
+    for kw in TECH_KEYWORDS:
+        pattern = r"(?<![a-z0-9])" + re.escape(kw) + r"(?![a-z0-9])"
+        if re.search(pattern, lowered):
+            found.add(kw)
+    return found
+
+
+def _compute_structured_overlap(
+    resume_text: str, job_text: str
+) -> Tuple[float, List[str], List[str]]:
+    resume_skills = _extract_keywords(resume_text)
+    job_skills = _extract_keywords(job_text)
+    if not job_skills:
+        return 0.5, sorted(resume_skills), []
+    matched = sorted(resume_skills & job_skills)
+    missing = sorted(job_skills - resume_skills)
+    score = len(matched) / len(job_skills)
+    return round(score, 4), matched, missing
+
+
+async def rank_top_jobs(
+    resume_id: int, resume_text: str, limit: int = 5
+) -> List[Dict[str, Any]]:
+    conn = _pool().get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            "SELECT embedding FROM candidate_embeddings WHERE resume_id = %s",
+            (resume_id,),
+        )
+        cand_row = cursor.fetchone()
+        if not cand_row:
+            raise ValueError(
+                f"No embedding found for resume_id={resume_id}. Call POST /embeddings/candidates first."
+            )
+        cand_vec = json.loads(cand_row["embedding"]) if isinstance(cand_row["embedding"], str) else cand_row["embedding"]
+
+        cursor.execute(
+            '''
+            SELECT je.job_id, je.embedding, j.title, j.company, j.location, j.description, j.url
+            FROM job_embeddings je
+            INNER JOIN jobs j ON j.id = je.job_id
+            '''
+        )
+        job_rows = cursor.fetchall()
+        if not job_rows:
+            return []
+
+        scored: List[Dict[str, Any]] = []
+        now = datetime.utcnow()
+
+        for row in job_rows:
+            job_vec = json.loads(row["embedding"]) if isinstance(row["embedding"], str) else row["embedding"]
+            job_text = f"{row.get('title', '')} {row.get('description', '')}".strip()
+
+            semantic = round(_cosine_similarity(cand_vec, job_vec), 4)
+            structured, matched, missing = _compute_structured_overlap(resume_text, job_text)
+            final = round((0.65 * semantic) + (0.35 * structured), 4)
+
+            factors = [f"Matched skill: {skill}" for skill in matched]
+            gaps = [f"Missing keyword: {skill}" for skill in missing]
+
+            cursor.execute(
+                '''
+                INSERT INTO match_runs
+                    (resume_id, job_id, score_version, semantic_score, structured_score,
+                     final_score, factors, gaps, model_version, created_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ''',
+                (
+                    resume_id,
+                    row["job_id"],
+                    SCORE_VERSION,
+                    semantic,
+                    structured,
+                    final,
+                    json.dumps(factors),
+                    json.dumps(gaps),
+                    EMBEDDING_MODEL,
+                    now,
+                ),
+            )
+            match_run_id = cursor.lastrowid
+
+            scored.append(
+                {
+                    "match_run_id": match_run_id,
+                    "job_id": row["job_id"],
+                    "title": row.get("title"),
+                    "company": row.get("company"),
+                    "location": row.get("location"),
+                    "url": row.get("url"),
+                    "semantic_score": semantic,
+                    "structured_score": structured,
+                    "final_score": final,
+                    "match_percentage": round(final * 100, 1),
+                    "factors": factors,
+                    "gaps": gaps,
+                }
+            )
+
+        conn.commit()
+        scored.sort(key=lambda item: item["final_score"], reverse=True)
+        return scored[:limit]
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()
+
+
+async def explain_job_match(
+    job_id: int, resume_id: int, resume_text: str
+) -> Dict[str, Any]:
+    conn = _pool().get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            '''
+            SELECT id, title, company, description
+            FROM jobs
+            WHERE id = %s
+            ''',
+            (job_id,),
+        )
+        job = cursor.fetchone()
+        if not job:
+            raise ValueError(f"Job id={job_id} not found.")
+
+        cursor.execute(
+            '''
+            SELECT id, semantic_score, structured_score, final_score, factors, gaps
+            FROM match_runs
+            WHERE resume_id = %s AND job_id = %s
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+            ''',
+            (resume_id, job_id),
+        )
+        run = cursor.fetchone()
+        if not run:
+            ranked = await rank_top_jobs(resume_id=resume_id, resume_text=resume_text, limit=50)
+            matched_run = next((item for item in ranked if item["job_id"] == job_id), None)
+            if not matched_run:
+                raise ValueError(f"No embedding found for job_id={job_id}. Call POST /embeddings/jobs first.")
+            match_run_id = matched_run["match_run_id"]
+        else:
+            match_run_id = run["id"]
+
+        cursor.execute(
+            '''
+            SELECT factors, gaps, evidence_ids, model_version, created_at
+            FROM match_explanations
+            WHERE match_run_id = %s
+            ''',
+            (match_run_id,),
+        )
+        cached = cursor.fetchone()
+        if cached:
+            return {
+                "match_run_id": match_run_id,
+                "job_id": job_id,
+                "resume_id": resume_id,
+                "factors": json.loads(cached["factors"]) if isinstance(cached["factors"], str) else cached["factors"],
+                "gaps": json.loads(cached["gaps"]) if isinstance(cached["gaps"], str) else cached["gaps"],
+                "evidence_ids": json.loads(cached["evidence_ids"]) if isinstance(cached["evidence_ids"], str) else cached["evidence_ids"],
+                "model_version": cached["model_version"],
+                "cached": True,
+            }
+
+        prompt = (
+            "Compare this candidate resume against the job description for a Brazilian tech job board.\n"
+            "Return strict JSON with keys: "
+            "'factors' (list of 3-5 concrete alignment strengths grounded in the resume), "
+            "'gaps' (list of 1-4 missing skills or experience gaps), and "
+            "'evidence_ids' (list of short exact quotes from the resume supporting the factors).\n\n"
+            f"JOB TITLE: {job.get('title', '')}\n"
+            f"COMPANY: {job.get('company', '')}\n"
+            f"JOB DESCRIPTION:\n{job.get('description', '')}\n\n"
+            f"CANDIDATE RESUME:\n{resume_text}"
+        )
+
+        response = await _client.aio.models.generate_content(
+            model=EXPLANATION_MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.2,
+            ),
+        )
+        parsed = json.loads(response.text or "{}")
+        factors = parsed.get("factors", [])
+        gaps = parsed.get("gaps", [])
+        evidence_ids = parsed.get("evidence_ids", [])
+        now = datetime.utcnow()
+
+        cursor.execute(
+            '''
+            INSERT INTO match_explanations
+                (match_run_id, factors, gaps, evidence_ids, model_version, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON DUPLICATE KEY UPDATE
+                factors = VALUES(factors),
+                gaps = VALUES(gaps),
+                evidence_ids = VALUES(evidence_ids),
+                model_version = VALUES(model_version),
+                created_at = VALUES(created_at)
+            ''',
+            (
+                match_run_id,
+                json.dumps(factors),
+                json.dumps(gaps),
+                json.dumps(evidence_ids),
+                EXPLANATION_MODEL,
+                now,
+            ),
+        )
+        conn.commit()
+
+        return {
+            "match_run_id": match_run_id,
+            "job_id": job_id,
+            "resume_id": resume_id,
+            "factors": factors,
+            "gaps": gaps,
+            "evidence_ids": evidence_ids,
+            "model_version": EXPLANATION_MODEL,
+            "cached": False,
+        }
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()"""quero fazer isso na ão me ajude a racioncinar """import json
+import math
+import re
+from datetime import datetime
+from typing import Any, Dict, List, Tuple
+
+from google import genai
+from google.genai import types
+
+from app.core.config import settings
+from app.db.database import _pool
+from app.services.embedding_service import EMBEDDING_MODEL
+
+EXPLANATION_MODEL = "gemini-2.5-flash"
+SCORE_VERSION = "v1.0"
+
+_client = genai.Client(api_key=settings.gemini_api_key)
+
+TECH_KEYWORDS = {
+    "python", "fastapi", "react", "next.js", "nextjs", "typescript", "javascript",
+    "node.js", "nodejs", "mysql", "mongodb", "php", "html", "css", "tailwind",
+    "docker", "git", "github actions", "linux", "sql", "rest", "api", "aws",
+    "gcp", "azure", "pytest", "ci/cd", "c", "c++", "java", "spring", "laravel",
+}
+
+
+def _cosine_similarity(vec_a: List[float], vec_b: List[float]) -> float:
+    if not vec_a or not vec_b or len(vec_a) != len(vec_b):
+        return 0.0
+    dot = sum(a * b for a, b in zip(vec_a, vec_b))
+    norm_a = math.sqrt(sum(a * a for a in vec_a))
+    norm_b = math.sqrt(sum(b * b for b in vec_b))
+    if norm_a == 0.0 or norm_b == 0.0:
+        return 0.0
+    return max(0.0, min(1.0, dot / (norm_a * norm_b)))
+
+
+def _extract_keywords(text: str) -> set[str]:
+    lowered = text.lower()
+    found = set()
+    for kw in TECH_KEYWORDS:
+        pattern = r"(?<![a-z0-9])" + re.escape(kw) + r"(?![a-z0-9])"
+        if re.search(pattern, lowered):
+            found.add(kw)
+    return found
+
+
+def _compute_structured_overlap(
+    resume_text: str, job_text: str
+) -> Tuple[float, List[str], List[str]]:
+    resume_skills = _extract_keywords(resume_text)
+    job_skills = _extract_keywords(job_text)
+    if not job_skills:
+        return 0.5, sorted(resume_skills), []
+    matched = sorted(resume_skills & job_skills)
+    missing = sorted(job_skills - resume_skills)
+    score = len(matched) / len(job_skills)
+    return round(score, 4), matched, missing
+
+
+async def rank_top_jobs(
+    resume_id: int, resume_text: str, limit: int = 5
+) -> List[Dict[str, Any]]:
+    conn = _pool().get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            "SELECT embedding FROM candidate_embeddings WHERE resume_id = %s",
+            (resume_id,),
+        )
+        cand_row = cursor.fetchone()
+        if not cand_row:
+            raise ValueError(
+                f"No embedding found for resume_id={resume_id}. Call POST /embeddings/candidates first."
+            )
+        cand_vec = json.loads(cand_row["embedding"]) if isinstance(cand_row["embedding"], str) else cand_row["embedding"]
+
+        cursor.execute(
+            '''
+            SELECT je.job_id, je.embedding, j.title, j.company, j.location, j.description, j.url
+            FROM job_embeddings je
+            INNER JOIN jobs j ON j.id = je.job_id
+            '''
+        )
+        job_rows = cursor.fetchall()
+        if not job_rows:
+            return []
+
+        scored: List[Dict[str, Any]] = []
+        now = datetime.utcnow()
+
+        for row in job_rows:
+            job_vec = json.loads(row["embedding"]) if isinstance(row["embedding"], str) else row["embedding"]
+            job_text = f"{row.get('title', '')} {row.get('description', '')}".strip()
+
+            semantic = round(_cosine_similarity(cand_vec, job_vec), 4)
+            structured, matched, missing = _compute_structured_overlap(resume_text, job_text)
+            final = round((0.65 * semantic) + (0.35 * structured), 4)
+
+            factors = [f"Matched skill: {skill}" for skill in matched]
+            gaps = [f"Missing keyword: {skill}" for skill in missing]
+
+            cursor.execute(
+                '''
+                INSERT INTO match_runs
+                    (resume_id, job_id, score_version, semantic_score, structured_score,
+                     final_score, factors, gaps, model_version, created_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ''',
+                (
+                    resume_id,
+                    row["job_id"],
+                    SCORE_VERSION,
+                    semantic,
+                    structured,
+                    final,
+                    json.dumps(factors),
+                    json.dumps(gaps),
+                    EMBEDDING_MODEL,
+                    now,
+                ),
+            )
+            match_run_id = cursor.lastrowid
+
+            scored.append(
+                {
+                    "match_run_id": match_run_id,
+                    "job_id": row["job_id"],
+                    "title": row.get("title"),
+                    "company": row.get("company"),
+                    "location": row.get("location"),
+                    "url": row.get("url"),
+                    "semantic_score": semantic,
+                    "structured_score": structured,
+                    "final_score": final,
+                    "match_percentage": round(final * 100, 1),
+                    "factors": factors,
+                    "gaps": gaps,
+                }
+            )
+
+        conn.commit()
+        scored.sort(key=lambda item: item["final_score"], reverse=True)
+        return scored[:limit]
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()
+
+
+async def explain_job_match(
+    job_id: int, resume_id: int, resume_text: str
+) -> Dict[str, Any]:
+    conn = _pool().get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            '''
+            SELECT id, title, company, description
+            FROM jobs
+            WHERE id = %s
+            ''',
+            (job_id,),
+        )
+        job = cursor.fetchone()
+        if not job:
+            raise ValueError(f"Job id={job_id} not found.")
+
+        cursor.execute(
+            '''
+            SELECT id, semantic_score, structured_score, final_score, factors, gaps
+            FROM match_runs
+            WHERE resume_id = %s AND job_id = %s
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+            ''',
+            (resume_id, job_id),
+        )
+        run = cursor.fetchone()
+        if not run:
+            ranked = await rank_top_jobs(resume_id=resume_id, resume_text=resume_text, limit=50)
+            matched_run = next((item for item in ranked if item["job_id"] == job_id), None)
+            if not matched_run:
+                raise ValueError(f"No embedding found for job_id={job_id}. Call POST /embeddings/jobs first.")
+            match_run_id = matched_run["match_run_id"]
+        else:
+            match_run_id = run["id"]
+
+        cursor.execute(
+            '''
+            SELECT factors, gaps, evidence_ids, model_version, created_at
+            FROM match_explanations
+            WHERE match_run_id = %s
+            ''',
+            (match_run_id,),
+        )
+        cached = cursor.fetchone()
+        if cached:
+            return {
+                "match_run_id": match_run_id,
+                "job_id": job_id,
+                "resume_id": resume_id,
+                "factors": json.loads(cached["factors"]) if isinstance(cached["factors"], str) else cached["factors"],
+                "gaps": json.loads(cached["gaps"]) if isinstance(cached["gaps"], str) else cached["gaps"],
+                "evidence_ids": json.loads(cached["evidence_ids"]) if isinstance(cached["evidence_ids"], str) else cached["evidence_ids"],
+                "model_version": cached["model_version"],
+                "cached": True,
+            }
+
+        prompt = (
+            "Compare this candidate resume against the job description for a Brazilian tech job board.\n"
+            "Return strict JSON with keys: "
+            "'factors' (list of 3-5 concrete alignment strengths grounded in the resume), "
+            "'gaps' (list of 1-4 missing skills or experience gaps), and "
+            "'evidence_ids' (list of short exact quotes from the resume supporting the factors).\n\n"
+            f"JOB TITLE: {job.get('title', '')}\n"
+            f"COMPANY: {job.get('company', '')}\n"
+            f"JOB DESCRIPTION:\n{job.get('description', '')}\n\n"
+            f"CANDIDATE RESUME:\n{resume_text}"
+        )
+
+        response = await _client.aio.models.generate_content(
+            model=EXPLANATION_MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.2,
+            ),
+        )
+        parsed = json.loads(response.text or "{}")
+        factors = parsed.get("factors", [])
+        gaps = parsed.get("gaps", [])
+        evidence_ids = parsed.get("evidence_ids", [])
+        now = datetime.utcnow()
+
+        cursor.execute(
+            '''
+            INSERT INTO match_explanations
+                (match_run_id, factors, gaps, evidence_ids, model_version, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON DUPLICATE KEY UPDATE
+                factors = VALUES(factors),
+                gaps = VALUES(gaps),
+                evidence_ids = VALUES(evidence_ids),
+                model_version = VALUES(model_version),
+                created_at = VALUES(created_at)
+            ''',
+            (
+                match_run_id,
+                json.dumps(factors),
+                json.dumps(gaps),
+                json.dumps(evidence_ids),
+                EXPLANATION_MODEL,
+                now,
+            ),
+        )
+        conn.commit()
+
+        return {
+            "match_run_id": match_run_id,
+            "job_id": job_id,
+            "resume_id": resume_id,
+            "factors": factors,
+            "gaps": gaps,
+            "evidence_ids": evidence_ids,
+            "model_version": EXPLANATION_MODEL,
+            "cached": False,
+        }
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()"""
