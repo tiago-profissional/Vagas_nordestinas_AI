@@ -22,15 +22,22 @@
   height: 31px;
 }
 
-/* Na lista, o cartão já é um link: o selo fica ao lado, não dentro dele. */
+/* Na lista, o cartão já é um link: o selo é irmão dele (link dentro de link é
+   inválido), mas desenhado dentro da moldura, num espaço reservado embaixo. */
 .job-item {
+  position: relative;
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  gap: 4px;
   min-width: 0;
 }
 
+.job-item:has(> .adzuna-badge) > .job {
+  padding-bottom: 52px;
+}
+
 .job-item > .adzuna-badge {
-  align-self: flex-end;
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
 }
