@@ -3,6 +3,7 @@ import { useNavigate } from "../shared/navigation/router";
 
 import "../styles/support/TicketsPage.css";
 import { fetchTickets } from "../services/support/ticketsApi";
+import TicketPanel from "./TicketPanel";
 
 type TicketStatus =
   | "in_analysis"
@@ -141,6 +142,7 @@ function MyTickets() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
+  const [openId, setOpenId] = useState<number | string | null>(null);
 
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -414,6 +416,15 @@ function MyTickets() {
           </p>
         )}
 
+        {openId !== null && (
+          <TicketPanel
+            key={openId}
+            id={openId}
+            onChanged={() => setReload((value) => value + 1)}
+            onClose={() => setOpenId(null)}
+          />
+        )}
+
         {!loading && !error && (
           <section
             className="tickets-table-container"
@@ -447,6 +458,15 @@ function MyTickets() {
                             {ticket.description}
                           </p>
                         )}
+
+                        <button
+                          type="button"
+                          className="tickets-link-button"
+                          aria-label={`Atender o chamado ${ticket.code}`}
+                          onClick={() => setOpenId(ticket.id)}
+                        >
+                          Atender
+                        </button>
                       </td>
 
                       <td>

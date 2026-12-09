@@ -6,7 +6,7 @@ import { TicketsApiError } from "./tickets";
 
 type Row = RowDataPacket & Record<string, unknown>;
 
-async function ticketColumns() {
+export async function ticketColumns() {
   // A coluna de prioridade pode não existir no banco atual.
   const [rows] = await getAuthPool().execute<Row[]>(
     "SELECT COUNT(*) AS total FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'tickets' AND column_name = 'priority'",
@@ -15,7 +15,7 @@ async function ticketColumns() {
   return `id, ticket_number, title, description, category, status, ${priority}, created_at, updated_at`;
 }
 
-function toTicket(row: Row) {
+export function toTicket(row: Row) {
   return {
     id: Number(row.id),
     code: String(row.ticket_number),

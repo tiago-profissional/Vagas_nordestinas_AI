@@ -545,3 +545,62 @@
     justify-self: start;
   }
 }
+
+/* Atendimento pelo admin */
+.tickets-panel {
+  margin-bottom: 24px;
+  padding: 20px;
+  border: 1px solid #ecdcc9;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.tickets-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tickets-panel h2,
+.tickets-thread p {
+  overflow-wrap: anywhere;
+}
+
+.tickets-thread {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tickets-thread li {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f1e6da;
+}
+
+.tickets-thread p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}
+
+.tickets-panel textarea {
+  display: block;
+  width: 100%;
+  margin: 6px 0 10px;
+  padding: 8px 12px;
+  border: 1px solid #d9c3ad;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.tickets-link-button {
+  margin-top: 8px;
+  padding: 6px 14px;
+  border: 1px solid #a3541c;
+  border-radius: 8px;
+  background: #fff;
+  color: #7a3d12;
+  font: inherit;
+  cursor: pointer;
+}
