@@ -12,7 +12,6 @@ import {
   parseJobFilters,
 } from "@/app/lib/job-filters";
 import JobDetail from "./JobDetail.jsx";
-import TermsConsentModal from "../legal/TermsConsentModal";
 import { getJobById } from "../services/jobs/jobsApi.js";
 
 import "../styles/jobs/Home.css";
@@ -186,7 +185,6 @@ export default function Home({ loadJobs }) {
   if ((errorJobs || loadingJobs) && !jobListing) {
     return (
       <>
-        <TermsConsentModal />
         <div className="home-page page-wrapper">
           <div className="container">
             {errorJobs ? (
@@ -208,7 +206,6 @@ export default function Home({ loadJobs }) {
 
   return (
     <>
-      <TermsConsentModal />
       <div className="home-page page-wrapper">
         <div className="container">
           {errorJobs && (
