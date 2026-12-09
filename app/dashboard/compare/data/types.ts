@@ -15,6 +15,7 @@ export interface Job {
   skills: string[];
   description: string;
   url?: string;
+  source?: string;
 }
 
 export interface JobFilters {

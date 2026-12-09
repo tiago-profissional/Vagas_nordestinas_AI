@@ -16,9 +16,10 @@ const TOP = 5;
 type JobRow = RowDataPacket & {
   id: number; title: string | null; company: string | null; description: string | null;
   city: string | null; state: string | null; work_mode: string | null; seniority: string | null; employment_type: string | null;
+  source: string | null;
 };
 
-const COLUMNS = "id, title, company, LEFT(description, 8000) AS description, city, state, work_mode, seniority, employment_type";
+const COLUMNS = "id, title, company, LEFT(description, 8000) AS description, city, state, work_mode, seniority, employment_type, source";
 const MODES: Record<string, string> = { remoto: "remote", hibrido: "hybrid", presencial: "onsite" };
 const CONTRACTS: Record<string, string> = { clt: "clt", pj: "pj", estagio: "internship" };
 
@@ -78,6 +79,7 @@ export async function rankJobs(profile: ResumeProfile, params: URLSearchParams):
         city: row.city ?? "",
         state: row.state ?? "",
         area: "",
+        source: row.source ?? "",
         mode: toMode(row.work_mode),
         seniority: toSeniority(row),
         contract: toContract(row.employment_type),

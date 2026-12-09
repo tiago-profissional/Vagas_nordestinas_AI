@@ -1,0 +1,36 @@
+/* Fundo claro fixo: o logo oficial é escuro e precisa continuar legível. */
+.adzuna-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #fff;
+  color: #333;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+/* As regras globais de img não podem encolher o logo abaixo do mínimo. */
+.adzuna-badge img {
+  flex: 0 0 auto;
+  width: 116px;
+  max-width: none;
+  height: 31px;
+}
+
+/* Na lista, o cartão já é um link: o selo fica ao lado, não dentro dele. */
+.job-item {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.job-item > .adzuna-badge {
+  align-self: flex-end;
+}

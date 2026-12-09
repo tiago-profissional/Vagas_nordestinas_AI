@@ -15,6 +15,8 @@ import {
   patchApplicationApi,
 } from "../../services/jobs/jobsApi.js";
 import "../../styles/admin/dashboardJobs.css";
+import AdzunaBadge from "@/app/components/AdzunaBadge";
+import { isFromAdzuna } from "@/app/lib/adzuna";
 
 const SORTS = {
   recent: { label: "Atualizadas recentemente", compare: (a, b) => time(b.updated_at) - time(a.updated_at) },
@@ -266,6 +268,7 @@ export default function MinhasCandidaturas() {
                                 {application.company} · {application.location || "Local não informado"} ·
                                 {" "}desde {formatDate(application.created_at)}
                               </p>
+                              {isFromAdzuna(null, application.apply_url) && <AdzunaBadge />}
                             </div>
                             <StatusBadge status={application.status} />
                           </div>
