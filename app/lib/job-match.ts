@@ -17,7 +17,7 @@ const TOP = 5;
 type JobRow = RowDataPacket & {
   id: number; title: string | null; company: string | null; description: string | null;
   city: string | null; state: string | null; work_mode: string | null; seniority: string | null; employment_type: string | null;
-  source: string | null; category?: string | null;
+  source: string | null; category?: string | null; confirmed?: number | string | null;
 };
 
 const COLUMNS = "id, title, company, LEFT(description, 8000) AS description, city, state, work_mode, seniority, employment_type, source";
@@ -65,19 +65,25 @@ export async function rankJobs(profile: ResumeProfile, params: URLSearchParams):
   const { category, areas } = await getJobAreas(getAuthPool());
   const query = buildJobsQuery(filters, { salary: false, category });
   // Para "mais compatíveis", o banco todo é pré-ordenado pelas habilidades da pessoa.
+  // Quem confirma os filtros escolhidos (e não só "não informa") vem antes de tudo.
   const skills = sort === "match" ? profile.skills.slice(0, 15) : [];
-  const orderBy = skills.length
-    ? `(${skills.map(() => "COALESCE(title LIKE ? OR description LIKE ?, 0)").join(" + ")}) DESC, ${query.orderBy}`
-    : query.orderBy;
+  const confirmFirst = query.confirmed !== "0" ? `${query.confirmed} DESC, ` : "";
+  const skillOrder = skills.length ? `(${skills.map(() => "COALESCE(title LIKE ? OR description LIKE ?, 0)").join(" + ")}) DESC, ` : "";
   const [rows] = await getAuthPool().query<JobRow[]>(
-    `SELECT ${COLUMNS}${category ? ", category" : ""} FROM jobs ${query.where} ORDER BY ${orderBy} LIMIT ${CANDIDATES}`,
-    [...query.params, ...skills.flatMap((s) => [likePattern(s), likePattern(s)]), ...query.orderParams],
+    `SELECT ${COLUMNS}${category ? ", category" : ""}, ${query.confirmed} AS confirmed FROM jobs ${query.where}
+     ORDER BY ${confirmFirst}${skillOrder}${query.sortBy} LIMIT ${CANDIDATES}`,
+    [
+      ...query.confirmedParams, ...query.params,
+      ...(confirmFirst ? query.confirmedParams : []),
+      ...skills.flatMap((s) => [likePattern(s), likePattern(s)]), ...query.sortParams,
+    ],
   );
 
   const ranked = rows.map((row) => {
     const { present, absent } = compareWithJob(profile, jobText(row));
     const description = asText(row.description);
     return {
+      confirmed: Number(row.confirmed) || 0,
       job: {
         id: `mysql-${row.id}`,
         title: row.title ?? "",
@@ -98,8 +104,8 @@ export async function rankJobs(profile: ResumeProfile, params: URLSearchParams):
     };
   });
   // A ordenação do JS é estável: empates mantêm a ordem que veio do banco.
-  if (sort === "match") ranked.sort((a, b) => b.score - a.score || b.matched.length - a.matched.length);
-  return { jobs: ranked.slice(0, TOP), areas };
+  if (sort === "match") ranked.sort((a, b) => b.confirmed - a.confirmed || b.score - a.score || b.matched.length - a.matched.length);
+  return { jobs: ranked.slice(0, TOP).map(({ confirmed, ...rest }) => { void confirmed; return rest; }), areas };
 }
 
 export async function findJobText(jobId: string) {

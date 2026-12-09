@@ -1,5 +1,5 @@
 // Card #76: leitura da URL, montagem do SQL e filtro local (sem servidor).
-import { parseJobFilters, jobFiltersToQuery, buildJobsQuery, filterJobsLocally, likePattern, hasActiveJobFilters, EMPTY_JOB_FILTERS } from "../../app/lib/job-filters.ts";
+import { parseJobFilters, jobFiltersToQuery, buildJobsQuery, filterJobsLocally, likePattern, hasActiveJobFilters, hasUnknownGroup, EMPTY_JOB_FILTERS } from "../../app/lib/job-filters.ts";
 
 let ok = 0, fail = 0;
 const check = (n, c) => { c ? ok++ : fail++; console.log(`${c ? "PASSOU" : "FALHOU"}  ${n}`); };
@@ -82,6 +82,26 @@ check("modalidade com e sem as não informadas", mix("mode=remote") === "1,3,4" 
 check("contrato com e sem as não informadas", mix("employmentType=clt") === "1,3,4" && mix("employmentType=clt&contractUnknown=0") === "1");
 check("nível com e sem as não informadas", mix("seniority=junior") === "1,3,4" && mix("seniority=junior&seniorityUnknown=0") === "1");
 check("três filtros juntos", mix("mode=onsite&seniority=senior&employmentType=pj") === "2,3,4");
+
+// Quem confirma o filtro vem primeiro, em qualquer ordenação.
+const level = [
+  { id: 1, title: "Auxiliar", work_mode: "", posted_at: "2026-12-04", salary_max: 9000 },
+  { id: 2, title: "Auxiliar", work_mode: "remote", posted_at: "2026-11-01", salary_max: 1000 },
+  { id: 3, title: "Auxiliar", posted_at: "2026-12-03", salary_max: 5000 },
+  { id: 4, title: "Auxiliar", work_mode: "onsite", posted_at: "2026-12-05" },
+];
+const order = (q) => filterJobsLocally(level.map((j) => ({ ...j })), parse(q), now).map((j) => j.id).join(",");
+check("local: confirmado primeiro, mesmo mais antigo", order("mode=remote") === "2,1,3");
+check("local: confirmado primeiro também por salário", order("mode=remote&sort=salary") === "2,1,3");
+check("local: sem aceitar não informadas, só o confirmado", order("mode=remote&modeUnknown=0") === "2");
+check("local: sem filtro a ordem é a de sempre", order("") === "4,1,3,2");
+const withOrder = sql("mode=remote&employmentType=clt&search=x&sort=relevance");
+check("SQL: confirmados na frente, com os parâmetros certos",
+  withOrder.orderBy.startsWith(withOrder.confirmed + " DESC") && count(withOrder.orderBy) === withOrder.orderParams.length
+  && count(withOrder.confirmed) === withOrder.confirmedParams.length && count(withOrder.sortBy) === withOrder.sortParams.length);
+check("SQL: sem filtro que aceite não informada, a ordem não muda", sql("mode=remote&modeUnknown=0").orderBy === sql("").orderBy && sql("").confirmed === "0");
+check("aviso de dois grupos só quando algum filtro aceita não informadas",
+  hasUnknownGroup(parse("mode=remote")) && !hasUnknownGroup(parse("mode=remote&modeUnknown=0")) && !hasUnknownGroup(parse("")));
 
 const words = [
   { id: 1, title: "Enfermeiro de Internação" }, { id: 2, title: "Instalador de Internet" }, { id: 3, title: "Cozinheiro Principal" },

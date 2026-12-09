@@ -110,6 +110,9 @@ export default function ComparePage() {
       <FiltersCard filters={filters} areas={areas} onChange={updateFilters} onClear={() => updateFilters(EMPTY_FILTERS)} />
 
       {error && <p role="alert" className="cmp-next__text">{error.message}</p>}
+      {((filters.mode && filters.modeUnknown) || (filters.seniority && filters.seniorityUnknown) || (filters.contract && filters.contractUnknown)) && (
+        <p className="cmp-next__text">Primeiro as vagas que confirmam o filtro; depois as que não informam.</p>
+      )}
       {loading && !error && <p className="cmp-next__text">Carregando vagas...</p>}
 
       {!error && !(loading && ranked.length === 0) && <RecommendedJobs ranked={ranked} onSelect={selectJob} />}

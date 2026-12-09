@@ -84,6 +84,14 @@
   padding-block: var(--espaco-4);
 }
 
+.job-results-note {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--cor-texto-secundario);
+  order: 3;
+}
+
 .job-results-bar .job-filters__field {
   min-width: 180px;
 }
