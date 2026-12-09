@@ -31,6 +31,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async redirects() {
+    // A lista antiga (/jobs) agora é a busca do portal. app/jobs/page.tsx fica
+    // no lugar; /jobs/[id] continua respondendo. Temporário (307), dá para voltar.
+    return [{ source: "/jobs", destination: "/portal/jobs", permanent: false }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
