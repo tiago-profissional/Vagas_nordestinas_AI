@@ -1,7 +1,5 @@
 "use client";
 
-import AdzunaBadge from "../../../components/AdzunaBadge";
-import { isFromAdzuna } from "../../../lib/adzuna";
 import type { RankedJob } from "../data/types";
 
 type JobMatchCardProps = {
@@ -27,7 +25,6 @@ export function JobMatchCard({ job, onCompare }: JobMatchCardProps) {
       <header>
         <h3 className="vn-card-title">{details.title}</h3>
         <p className="cmp-job__company">{details.company}</p>
-        {isFromAdzuna(details.source) && <AdzunaBadge />}
       </header>
 
       <div className="cmp-job__score">
