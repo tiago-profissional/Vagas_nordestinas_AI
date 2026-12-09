@@ -8,6 +8,7 @@ import {
   EMPTY_JOB_FILTERS,
   filterJobsLocally,
   hasActiveJobFilters,
+  hasUnknownGroup,
   jobFiltersToQuery,
   parseJobFilters,
 } from "@/app/lib/job-filters";
@@ -242,6 +243,11 @@ export default function Home({ loadJobs }) {
               <p role="status">
                 {resultCount === 1 ? "1 vaga encontrada" : `${resultCount ?? 0} vagas encontradas`}
               </p>
+              {hasUnknownGroup(filters) && (
+                <p className="job-results-note">
+                  Primeiro as vagas que confirmam o filtro; depois as que não informam.
+                </p>
+              )}
               <SortSelect value={filters.sort} onChange={(value) => setFilter("sort", value)} salary={facets.salary} />
             </div>
           </section>

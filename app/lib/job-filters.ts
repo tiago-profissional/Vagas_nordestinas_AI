@@ -167,8 +167,15 @@ export type JobColumns = { salary: boolean; category?: boolean };
 export type JobsQuery = {
   where: string;
   params: (string | number)[];
+  /** Ordem completa: primeiro quem confirma o filtro, depois a ordenação escolhida. */
   orderBy: string;
   orderParams: (string | number)[];
+  /** Só a ordenação escolhida (recentes, relevância, salário), sem o "confirma o filtro". */
+  sortBy: string;
+  sortParams: (string | number)[];
+  /** Quantos dos filtros escolhidos a vaga confirma (0 se nenhum aceita "não informa"). */
+  confirmed: string;
+  confirmedParams: (string | number)[];
 };
 
 const placeholders = (list: unknown[]) => list.map(() => "?").join(", ");
@@ -187,16 +194,21 @@ export function buildJobsQuery(filters: JobFilters, columns: JobColumns): JobsQu
   if (location) add("(city LIKE ? OR state LIKE ?)", likePattern(location), likePattern(location));
   if (filters.state) add("UPPER(TRIM(state)) IN (?, ?)", filters.state, STATE_NAMES[filters.state].toUpperCase());
   if (filters.city.trim()) add("city LIKE ?", likePattern(filters.city.trim()));
+  // Filtros que aceitam vaga sem o dado: a vaga que CONFIRMA o valor vai na frente.
+  const confirms: { sql: string; params: (string | number)[] }[] = [];
   const addValues = (column: string, accepted: string[], includeUnknown: boolean) => {
-    const values = includeUnknown ? [...accepted, ...UNKNOWN_VALUES] : accepted;
+    const known = `LOWER(TRIM(COALESCE(${column}, ''))) IN (${placeholders(accepted)})`;
+    if (!includeUnknown) return add(known, ...accepted);
+    const values = [...accepted, ...UNKNOWN_VALUES];
     add(`LOWER(TRIM(COALESCE(${column}, ''))) IN (${placeholders(values)})`, ...values);
+    confirms.push({ sql: known, params: accepted });
   };
 
   if (MODE_VALUES[filters.mode]) addValues("work_mode", MODE_VALUES[filters.mode], filters.modeUnknown);
   if (SENIORITY_WORDS[filters.seniority]) {
     const inTitle = SENIORITY_WORDS[filters.seniority];
     const inColumn = inTitle + (SENIORITY_COLUMN_ONLY[filters.seniority] ?? "");
-    const known = "LOWER(COALESCE(seniority, '')) REGEXP ? OR LOWER(title) REGEXP ?";
+    const known = "(LOWER(COALESCE(seniority, '')) REGEXP ? OR LOWER(title) REGEXP ?)";
     const knownParams = [wordPattern(inColumn), wordPattern(inTitle)];
     if (filters.seniorityUnknown) {
       // Não informa: campo vazio E nenhum nível escrito no título.
@@ -204,8 +216,9 @@ export function buildJobsQuery(filters: JobFilters, columns: JobColumns): JobsQu
         `(${known} OR (LOWER(TRIM(COALESCE(seniority, ''))) IN (${placeholders(UNKNOWN_VALUES)}) AND LOWER(title) NOT REGEXP ?))`,
         ...knownParams, ...UNKNOWN_VALUES, ANY_LEVEL_IN_TITLE,
       );
+      confirms.push({ sql: known, params: knownParams });
     } else {
-      add(`(${known})`, ...knownParams);
+      add(known, ...knownParams);
     }
   }
   if (CONTRACT_VALUES[filters.employmentType]) {
@@ -224,19 +237,30 @@ export function buildJobsQuery(filters: JobFilters, columns: JobColumns): JobsQu
   }
 
   const recent = "COALESCE(published_at, fetched_at) DESC, id DESC";
-  let orderBy = recent;
-  const orderParams: (string | number)[] = [];
+  let sortBy = recent;
+  const sortParams: (string | number)[] = [];
   const terms = [search].filter(Boolean);
   if (filters.sort === "relevance" && terms.length) {
-    orderBy = `(${terms
+    sortBy = `(${terms
       .map(() => "(title LIKE ?) * 3 + (company LIKE ?) * 2 + COALESCE(description LIKE ?, 0)")
       .join(" + ")}) DESC, ${recent}`;
-    orderParams.push(...terms.flatMap((t) => [likePattern(t), likePattern(t), likePattern(t)]));
+    sortParams.push(...terms.flatMap((t) => [likePattern(t), likePattern(t), likePattern(t)]));
   } else if (filters.sort === "salary" && columns.salary) {
-    orderBy = `COALESCE(salary_max, salary_min, 0) DESC, ${recent}`;
+    sortBy = `COALESCE(salary_max, salary_min, 0) DESC, ${recent}`;
   }
 
-  return { where: `WHERE ${conditions.join(" AND ")}`, params, orderBy, orderParams };
+  const confirmed = confirms.length ? `(${confirms.map((c) => `(${c.sql})`).join(" + ")})` : "0";
+  const confirmedParams = confirms.flatMap((c) => c.params);
+  return {
+    where: `WHERE ${conditions.join(" AND ")}`,
+    params,
+    orderBy: confirms.length ? `${confirmed} DESC, ${sortBy}` : sortBy,
+    orderParams: confirms.length ? [...confirmedParams, ...sortParams] : sortParams,
+    sortBy,
+    sortParams,
+    confirmed,
+    confirmedParams,
+  };
 }
 
 export type FilterableJob = Record<string, unknown>;
@@ -247,6 +271,25 @@ const norm = (value: unknown) =>
 const unknown = (value: string) => UNKNOWN_VALUES.map(norm).includes(value);
 const accepts = (value: string, accepted: string[], includeUnknown: boolean) =>
   accepted.map(norm).includes(value) || (includeUnknown && unknown(value));
+
+const wordTest = (pattern: string, text: string) => new RegExp(norm(pattern)).test(text);
+
+/** Quantos dos filtros (que aceitam "não informa") a vaga realmente confirma. */
+function confirmedCount(job: FilterableJob, filters: JobFilters) {
+  let count = 0;
+  if (MODE_VALUES[filters.mode] && filters.modeUnknown) {
+    count += MODE_VALUES[filters.mode].map(norm).includes(norm(job.work_mode ?? job.workModel ?? job.work_model)) ? 1 : 0;
+  }
+  if (SENIORITY_WORDS[filters.seniority] && filters.seniorityUnknown) {
+    const words = SENIORITY_WORDS[filters.seniority];
+    const column = wordTest(wordPattern(words + (SENIORITY_COLUMN_ONLY[filters.seniority] ?? "")), norm(job.seniority));
+    count += column || wordTest(wordPattern(words), norm(job.title)) ? 1 : 0;
+  }
+  if (CONTRACT_VALUES[filters.employmentType] && filters.contractUnknown) {
+    count += CONTRACT_VALUES[filters.employmentType].map(norm).includes(norm(job.employment_type ?? job.contractType ?? job.type)) ? 1 : 0;
+  }
+  return count;
+}
 
 /** Mesmos filtros aplicados em memória (fonte alternativa, sem banco). */
 export function filterJobsLocally<T extends FilterableJob>(jobs: T[], filters: JobFilters, now = new Date()): T[] {
@@ -289,15 +332,26 @@ export function filterJobsLocally<T extends FilterableJob>(jobs: T[], filters: J
     return true;
   });
 
+  // Quem confirma o filtro vem primeiro; dentro de cada grupo vale a ordenação escolhida.
   const time = (job: T) => new Date(String(job.published_at ?? job.posted_at ?? "")).getTime() || 0;
+  const first = (a: T, b: T) => confirmedCount(b, filters) - confirmedCount(a, filters);
   if (filters.sort === "salary") {
-    return matches.sort((a, b) => (Number(b.salary_max ?? b.salary_min) || 0) - (Number(a.salary_max ?? a.salary_min) || 0));
+    return matches.sort((a, b) => first(a, b) || (Number(b.salary_max ?? b.salary_min) || 0) - (Number(a.salary_max ?? a.salary_min) || 0));
   }
   if (filters.sort === "relevance") {
     const terms = [filters.search].map(norm).filter(Boolean);
     const score = (job: T) => terms.reduce((sum, t) =>
       sum + (norm(job.title).includes(t) ? 3 : 0) + (norm(job.company).includes(t) ? 2 : 0) + (norm(job.description).includes(t) ? 1 : 0), 0);
-    return matches.sort((a, b) => score(b) - score(a) || time(b) - time(a));
+    return matches.sort((a, b) => first(a, b) || score(b) - score(a) || time(b) - time(a));
   }
-  return matches.sort((a, b) => time(b) - time(a));
+  return matches.sort((a, b) => first(a, b) || time(b) - time(a));
+}
+
+/** Algum filtro escolhido aceita vaga sem o dado: a lista vem em dois grupos. */
+export function hasUnknownGroup(filters: JobFilters) {
+  return Boolean(
+    (MODE_VALUES[filters.mode] && filters.modeUnknown)
+    || (SENIORITY_WORDS[filters.seniority] && filters.seniorityUnknown)
+    || (CONTRACT_VALUES[filters.employmentType] && filters.contractUnknown),
+  );
 }

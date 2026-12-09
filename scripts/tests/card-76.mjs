@@ -84,6 +84,20 @@ plain("X76 Vazios", { work_mode: "''", seniority: "'  '", employment_type: "''" 
 plain("X76 Enfermeiro de Internação");
 plain("X76 Estagiária de Pedagogia");
 plain("X76 Cozinheiro Principal");
+// Ordem: quem confirma o filtro vem antes, mesmo sendo mais antigo.
+const ordered = (title, extra) => sql(`INSERT INTO jobs (source,title,company,work_mode,employment_type,published_at)
+  VALUES ('TesteA','${title}','O76',${extra.mode},${extra.contract},NOW() - INTERVAL ${extra.days} DAY)`);
+ordered("O76 Confirma dois", { mode: "'remote'", contract: "'clt'", days: 40 });
+ordered("O76 Confirma um", { mode: "'remote'", contract: "NULL", days: 20 });
+ordered("O76 Nao informa recente", { mode: "NULL", contract: "NULL", days: 0 });
+ordered("O76 Nao informa antiga", { mode: "NULL", contract: "NULL", days: 30 });
+const seq = async (q) => titles(await get(`search=O76&${q}`)).join("|");
+check("confirmados primeiro, depois os que não informam por data",
+  (await seq("mode=remote&employmentType=clt")) === "O76 Confirma dois|O76 Confirma um|O76 Nao informa recente|O76 Nao informa antiga", await seq("mode=remote&employmentType=clt"));
+check("a ordenação escolhida vale dentro de cada grupo",
+  (await seq("mode=remote")) === "O76 Confirma um|O76 Confirma dois|O76 Nao informa recente|O76 Nao informa antiga" && (await seq("mode=remote&sort=salary")).startsWith("O76 Confirma um|O76 Confirma dois|"));
+check("sem filtro a ordem continua por data", (await seq("")) === "O76 Nao informa recente|O76 Confirma um|O76 Nao informa antiga|O76 Confirma dois");
+check("desligada a opção, só os confirmados", (await seq("mode=remote&modeUnknown=0")) === "O76 Confirma um|O76 Confirma dois");
 const x = async (q) => titles(await get(`search=X76&${q}`)).map((t) => t.slice(4)).sort().join("|");
 const SILENT = ["Cozinheiro Principal", "Enfermeiro de Internação", "Sem nada", "Vazios"];
 const list = (...names) => names.sort().join("|");

@@ -50,6 +50,7 @@ r = await call(A.cookie, "GET", `/api/compare?q=Zcmp&area=${encodeURIComponent("
 check("área com & e acento", names(r) === "Zcmp Dev Java", names(r));
 r = await call(A.cookie, "GET", "/api/compare?q=Zcmp&mode=presencial");
 check("modalidade inclui a vaga que não informa", names(r) === "Zcmp Dev Java|Zcmp Sem Dados", names(r));
+check("quem confirma a modalidade vem antes de quem não informa", r.data.jobs[0]?.job.title === "Zcmp Dev Java", r.data.jobs.map(({ job }) => job.title).join("|"));
 r = await call(A.cookie, "GET", "/api/compare?q=Zcmp&mode=presencial&modeUnknown=0");
 check("desligado, só quem informa", names(r) === "Zcmp Dev Java", names(r));
 r = await call(B.cookie, "GET", "/api/compare");
