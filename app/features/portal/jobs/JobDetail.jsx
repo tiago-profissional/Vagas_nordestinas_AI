@@ -20,6 +20,9 @@ import ReportJobButton from "./ReportJobButton.jsx";
 import useRecordJobView from "./useRecordJobView.js";
 import "../styles/jobs/JobDetail.css";
 
+// Valores que o scraper grava no banco.
+const SENIORITY_LABELS = { intern: "Estágio", junior: "Júnior", mid_level: "Pleno", senior: "Sênior" };
+
 function JobDetail({
   job,
   loading,
@@ -276,6 +279,7 @@ function JobDetail({
   const workMode = getWorkModeText(job.work_mode || job.work_model || job.modality);
   const employmentType = getEmploymentTypeText(job.employment_type || job.contractType || job.type);
   const company = job.company || job.posted_by || "Empresa não informada";
+  const seniority = SENIORITY_LABELS[job.seniority] || job.seniority;
 
   return (
     <div className="jd-container">
@@ -286,7 +290,7 @@ function JobDetail({
             <h1 className="jd-title">{job.title || "Título não informado"}</h1>
             <div className="jd-company-info">
               <span className="jd-company-name">{company}</span>
-              {job.seniority && <span className="jd-rating">{job.seniority}</span>}
+              {seniority && <span className="jd-rating">{seniority}</span>}
               {job.source && <span className="jd-reviews">Fonte: {job.source}</span>}
             </div>
           </div>
@@ -324,10 +328,10 @@ function JobDetail({
             <span className="jd-grid-label">Faixa salarial</span>
             <span className="jd-grid-value">{formatSalary()}</span>
           </div>
-          {job.seniority && (
+          {seniority && (
             <div className="jd-grid-item">
               <span className="jd-grid-label">Senioridade</span>
-              <span className="jd-grid-value">{job.seniority}</span>
+              <span className="jd-grid-value">{seniority}</span>
             </div>
           )}
           {job.posted_at && (

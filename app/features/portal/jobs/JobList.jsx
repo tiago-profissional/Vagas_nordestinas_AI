@@ -130,7 +130,7 @@ function JobList({
       return "Estágio";
     }
 
-    return type || "PJ";
+    return type || "Não informado";
   }
 
   function goToPage(page) {

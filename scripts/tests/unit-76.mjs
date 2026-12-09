@@ -50,5 +50,12 @@ check("local: tecnologia", local("tech=react") === "1");
 check("local: salário", local("salary=with") === "2" && local("minSalary=10000") === "");
 check("local: ordem recente", local("") === "1,2");
 check("local: relevância prioriza título", local("search=react&sort=relevance") === "1,2");
+
+// Vagas do scraper: estado por extenso e senioridade "mid_level".
+const scraped = [{ id: 7, title: "Enfermeiro", state: "Rio Grande do Norte", seniority: "mid_level" }, { id: 8, title: "Vendedor", state: "Paraiba" }];
+const found = (q) => filterJobsLocally(scraped.map((j) => ({ ...j })), parse(q), now).map((j) => j.id).join(",");
+check("local: sigla acha estado por extenso", found("state=RN") === "7" && found("state=PB") === "8");
+check("local: pleno acha mid_level", found("seniority=pleno") === "7");
+check("SQL do estado recebe sigla e nome", sql("state=PI").params.join(",") === "PI,PIAUÍ");
 console.log(`\n${ok} de ${ok + fail} passaram`);
 process.exitCode = fail ? 1 : 0;
