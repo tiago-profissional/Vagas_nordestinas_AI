@@ -411,7 +411,7 @@ export default function Profile() {
                     </label>
                     <label className="vn-profile__field vn-profile__field--full">
                       <span>Habilidades <small>(separadas por vírgula)</small></span>
-                      <input name="skills" value={form.skills} onChange={updateField} placeholder="Ex.: React, PHP, atendimento" />
+                      <input name="skills" value={form.skills} onChange={updateField} placeholder="Ex.: atendimento, vendas, Excel" />
                     </label>
                     <ProfileExtrasFields form={form} setForm={setForm} onChange={updateField} />
                   </div>

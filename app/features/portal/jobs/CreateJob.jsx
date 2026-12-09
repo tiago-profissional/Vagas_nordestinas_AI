@@ -176,7 +176,7 @@ export default function CreateJob({ onCancel }) {
                   onChange={(e) =>
                     setField("title", e.target.value)
                   }
-                  placeholder="Ex: Frontend React"
+                  placeholder="Ex: Auxiliar administrativo"
                   required
                 />
               </div>

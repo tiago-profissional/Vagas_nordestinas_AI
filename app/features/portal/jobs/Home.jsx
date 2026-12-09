@@ -167,6 +167,7 @@ export default function Home({ loadJobs }) {
     return {
       salary: listed.some((job) => Number(job.salary_max ?? job.salary_min) > 0),
       sources: [...new Set(listed.map((job) => job.source).filter(Boolean))],
+      areas: [...new Set(listed.map((job) => job.area).filter(Boolean))],
     };
   }, [jobListing]);
   const resultCount = jobListing?.databasePaginated ? jobListing.totalCount : filteredJobs.length;

@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS jobs (
   id INT AUTO_INCREMENT PRIMARY KEY, source VARCHAR(50), source_url TEXT, apply_url TEXT,
   title VARCHAR(500), company VARCHAR(255), description MEDIUMTEXT, work_mode VARCHAR(50),
-  seniority VARCHAR(50), employment_type VARCHAR(50), city VARCHAR(120), state VARCHAR(10),
+  seniority VARCHAR(50), employment_type VARCHAR(50), city VARCHAR(120), state VARCHAR(100),
   salary_min INT NULL, salary_max INT NULL, skills TEXT NULL,
   published_at DATETIME NULL, fetched_at DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

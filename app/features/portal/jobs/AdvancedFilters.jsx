@@ -46,7 +46,9 @@ export default function AdvancedFilters({ filters, setFilter, facets }) {
       <Select label="Tipo de contrato" value={filters.employmentType} onChange={set("employmentType")} options={Object.entries(CONTRACT_FILTERS)} />
       <Select label="Estado" value={filters.state} onChange={set("state")} options={NORDESTE_FIRST_STATES.map((uf) => [uf, uf])} />
       <Text label="Cidade" value={filters.city} onChange={set("city")} maxLength={100} placeholder="Ex.: Recife" />
-      <Text label="Tecnologias" value={filters.tech} onChange={set("tech")} maxLength={100} placeholder="Ex.: react, python" />
+      {facets?.areas?.length > 0 && (
+        <Select label="Área" value={filters.area} onChange={set("area")} options={facets.areas.map((a) => [a, a])} empty="Todas" />
+      )}
       <Select label="Publicada em" value={filters.period} onChange={set("period")} options={Object.entries(PERIOD_FILTERS)} empty="Qualquer data" />
       <Select label="Fonte" value={filters.source} onChange={set("source")} options={(facets?.sources ?? []).map((s) => [s, s])} empty="Todas" />
       {facets?.salary && (

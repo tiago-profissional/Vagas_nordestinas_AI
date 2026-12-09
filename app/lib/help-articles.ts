@@ -27,11 +27,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
     "Na tela Entrar, clique em Esqueceu a senha e informe o e-mail da conta. Se o e-mail estiver cadastrado, você recebe um link para criar uma senha nova.",
     "O link de recuperação vale por 30 minutos. Se expirar, peça outro.",
   ]),
-  article("buscar-vagas", "Como buscar vagas", ["busca", "pesquisar", "procurar", "filtro", "remoto", "cidade", "vaga"], [
+  article("buscar-vagas", "Como buscar vagas", ["busca", "pesquisar", "procurar", "filtro", "remoto", "cidade", "vaga", "area"], [
     "Na página inicial, digite o cargo ou a empresa no campo de busca e, se quiser, a cidade ou o estado.",
     "Você pode filtrar por vagas apenas remotas e pelo tipo de contratação, meio período ou tempo integral. O botão Limpar filtros volta à lista completa.",
-    "Em Mais filtros há modalidade, senioridade, tipo de contrato, estado, cidade, tecnologias, data de publicação e fonte. Em Ordenar por você escolhe a ordem da lista.",
-  ], 2),
+    "Em Mais filtros há modalidade, senioridade, tipo de contrato, estado, cidade, área, data de publicação e fonte. O filtro de área aparece quando as vagas têm essa informação. Em Ordenar por você escolhe a ordem da lista.",
+  ], 3),
   article("candidatura", "Como me candidatar e acompanhar candidaturas", ["candidatar", "candidatura", "inscricao", "aplicar", "acompanhar", "status"], [
     "Abra a vaga e clique em Candidatar-se. A candidatura continua no site ou no contato indicado pela empresa, e o portal guarda o registro em Minhas Candidaturas.",
     "É preciso estar com a conta aberta para registrar a candidatura. Ela começa como Preparada até você confirmar o envio.",

@@ -282,7 +282,7 @@ function Signup({ onSignup }) {
                   type="text"
                   name="desiredRole"
                   maxLength={160}
-                  placeholder="Ex: Desenvolvedor Front-end"
+                  placeholder="Ex: Auxiliar administrativo"
                   value={additionalInfo.desiredRole}
                   onChange={updateAdditionalInfo}
                 />
@@ -336,7 +336,7 @@ function Signup({ onSignup }) {
                   className="auth-input"
                   type="text"
                   name="skills"
-                  placeholder="Separe as habilidades por vírgula (ex: React, Node.js, SQL)"
+                  placeholder="Separe as habilidades por vírgula (ex: atendimento, vendas, Excel)"
                   value={additionalInfo.skills}
                   onChange={updateAdditionalInfo}
                 />
