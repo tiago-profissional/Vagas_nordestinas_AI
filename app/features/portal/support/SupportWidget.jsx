@@ -4,6 +4,7 @@ import { MAX_QUESTION } from "@/app/lib/help-search";
 import { Link, useNavigate } from "../shared/navigation/router";
 import { useCurrentUser } from "../shared/hooks/useCurrentUser.js";
 import { setPendingQuestion } from "./help/pendingQuestion.js";
+import { useTermsPending } from "../legal/terms-acceptance.js";
 import "../styles/support/SupportWidget.css";
 
 const SUGGESTIONS = [
@@ -16,6 +17,7 @@ const SUGGESTIONS = [
 export default function SupportWidget() {
   const navigate = useNavigate();
   const user = useCurrentUser();
+  const termsPending = useTermsPending();
   const isAdmin = user?.role === "admin";
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState("");
@@ -69,6 +71,9 @@ export default function SupportWidget() {
     setOpen(false);
     navigate("/relatar-problema");
   }
+
+  // Sem o aceite dos termos não há chat, nem por cima da janela nem nos documentos.
+  if (termsPending) return null;
 
   return (
     <div className="support-widget-container">
