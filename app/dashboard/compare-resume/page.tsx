@@ -34,7 +34,7 @@ export default function CompareResumePage() {
   const resumeId = resume?.id;
   useEffect(() => {
     const jobId = new URLSearchParams(window.location.search).get("job");
-    if (!resumeId || !jobId || !/^mysql-[1-9]\d{0,9}$/.test(jobId)) return;
+    if (!resumeId || !jobId || !/^(mysql|recruiter)-[1-9]\d{0,9}$/.test(jobId)) return;
     resumeRequest<Result>(`/${resumeId}/compare/${jobId}`, { method: "POST" })
       .then(setResult)
       .catch((error: Error) => setMessage(error.message));

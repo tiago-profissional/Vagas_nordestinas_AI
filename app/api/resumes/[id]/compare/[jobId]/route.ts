@@ -1,17 +1,16 @@
-import type { RowDataPacket } from "mysql2/promise";
 import { NextResponse } from "next/server";
 
 import { getAuthPool } from "../../../../../lib/auth";
 import { readBodyWithLimit } from "../../../../../lib/cv-upload-guards";
 import { applySuggestions, compareWithJob } from "../../../../../lib/resume-compare";
 import { diffProfiles } from "../../../../../lib/resume-profile";
+import { findPublicJob, publicJobId } from "../../../../../lib/public-jobs";
 import { getEffectiveProfile, noStore, parseResumeId, requireResumeUser, ResumeError, resumeErrorResponse, resumeLimit } from "../../../../../lib/resumes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string; jobId: string }> };
-type JobRow = RowDataPacket & { id: number; title: string | null; company: string | null; description: string | null };
 
 // Só lê e calcula. Salvar passa pela confirmação (PATCH .../profile).
 export async function POST(request: Request, context: Context) {
@@ -20,7 +19,6 @@ export async function POST(request: Request, context: Context) {
     const limited = resumeLimit(user.id, "compare", 60, 10 * 60 * 1000);
     if (limited) return limited;
     const params = await context.params;
-    const jobId = /^(?:mysql-)?([1-9]\d{0,9})$/.exec(params.jobId)?.[1];
     const { row, profile } = await getEffectiveProfile(user.id, parseResumeId(params.id));
 
     let accept: string[] = [];
@@ -42,15 +40,14 @@ export async function POST(request: Request, context: Context) {
       }
     }
 
-    if (!jobId) throw new ResumeError("Vaga não encontrada.", 404);
-    const [jobs] = await getAuthPool().execute<JobRow[]>("SELECT id, title, company, description FROM jobs WHERE id = ? LIMIT 1", [Number(jobId)]);
-    if (!jobs[0]) throw new ResumeError("Vaga não encontrada.", 404);
-    const job = { title: jobs[0].title ?? "", description: (jobs[0].description ?? "").slice(0, 60_000) };
+    const found = await findPublicJob(getAuthPool(), params.jobId);
+    if (!found) throw new ResumeError("Vaga não encontrada.", 404);
+    const job = { title: found.title ?? "", description: found.description ?? "" };
     const preview = applySuggestions(profile, job, accept);
 
     return NextResponse.json(
       {
-        job: { id: `mysql-${jobs[0].id}`, title: job.title, company: jobs[0].company ?? "" },
+        job: { id: publicJobId(found.origin, found.id), title: job.title, company: found.company ?? "" },
         revision: row.confirmed_revision,
         ...compareWithJob(profile, job),
         preview: { profile: preview, changes: diffProfiles(profile, preview) },
