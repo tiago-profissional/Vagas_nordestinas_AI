@@ -32,8 +32,6 @@ export const PERIOD_FILTERS = { "1": "Últimas 24 horas", "7": "Últimos 7 dias"
 export const SALARY_PRESENCE = { with: "Com salário informado", without: "Sem salário informado" } as const;
 export const SORT_OPTIONS = { recent: "Mais recentes", relevance: "Relevância", salary: "Maior salário" } as const;
 
-export const MAX_TECHS = 5;
-
 export type JobFilters = {
   search: string;
   location: string;
@@ -44,7 +42,7 @@ export type JobFilters = {
   employmentType: string;
   period: string;
   source: string;
-  tech: string;
+  area: string;
   minSalary: string;
   salary: string;
   sort: string;
@@ -53,7 +51,7 @@ export type JobFilters = {
 
 export const EMPTY_JOB_FILTERS: JobFilters = {
   search: "", location: "", state: "", city: "", mode: "", seniority: "",
-  employmentType: "", period: "", source: "", tech: "", minSalary: "", salary: "",
+  employmentType: "", period: "", source: "", area: "", minSalary: "", salary: "",
   sort: "recent", page: 1,
 };
 
@@ -71,6 +69,7 @@ function oneOf(value: string | null, options: object) {
 export function parseJobFilters(params: ParamsReader): JobFilters {
   const state = clean(params.get("state"), 2).toUpperCase();
   const source = clean(params.get("source"), 50);
+  const area = clean(params.get("area"), 50);
   const minSalary = params.get("minSalary") ?? "";
   const page = params.get("page") ?? "";
   // "remote=true" é o parâmetro antigo e continua funcionando.
@@ -85,7 +84,7 @@ export function parseJobFilters(params: ParamsReader): JobFilters {
     employmentType: oneOf(params.get("employmentType"), CONTRACT_FILTERS),
     period: oneOf(params.get("period"), PERIOD_FILTERS),
     source: /^[\p{L}\p{N} ._-]{1,50}$/u.test(source) ? source : "",
-    tech: clean(params.get("tech"), 100),
+    area: /^[\p{L}\p{N} ._-]{1,50}$/u.test(area) ? area : "",
     minSalary: /^[1-9]\d{0,6}$/.test(minSalary) && Number(minSalary) <= 1_000_000 ? minSalary : "",
     salary: oneOf(params.get("salary"), SALARY_PRESENCE),
     sort: oneOf(params.get("sort"), SORT_OPTIONS) || "recent",
@@ -111,10 +110,6 @@ export function jobFiltersToQuery(filters: Partial<JobFilters>) {
 
 export function hasActiveJobFilters(filters: JobFilters) {
   return jobFiltersToQuery({ ...filters, page: 1, sort: "recent" }).toString() !== "";
-}
-
-export function parseTechs(value: string) {
-  return value.split(",").map((t) => t.trim()).filter(Boolean).slice(0, MAX_TECHS);
 }
 
 /** Escapa curingas do LIKE para o texto do usuário valer literalmente. */
@@ -144,7 +139,7 @@ const SENIORITY_PATTERNS: Record<string, string[]> = {
   especialista: ["%especialista%", "%specialist%", "%staff%", "%principal%"],
 };
 
-export type JobColumns = { salary: boolean };
+export type JobColumns = { salary: boolean; category?: boolean };
 
 export type JobsQuery = {
   where: string;
@@ -188,13 +183,8 @@ export function buildJobsQuery(filters: JobFilters, columns: JobColumns): JobsQu
     add("COALESCE(published_at, fetched_at) >= (NOW() - INTERVAL ? DAY)", Number(filters.period));
   }
   if (filters.source) add("source = ?", filters.source);
-  const techs = parseTechs(filters.tech);
-  if (techs.length) {
-    add(
-      `(${techs.map(() => "(title LIKE ? OR description LIKE ?)").join(" OR ")})`,
-      ...techs.flatMap((t) => [likePattern(t), likePattern(t)]),
-    );
-  }
+  // A área só existe depois da migration que cria jobs.category.
+  if (filters.area && columns.category) add("category = ?", filters.area);
   if (columns.salary) {
     if (filters.minSalary) add("COALESCE(salary_max, salary_min) >= ?", Number(filters.minSalary));
     if (filters.salary === "with") add("COALESCE(salary_max, salary_min) > 0");
@@ -204,7 +194,7 @@ export function buildJobsQuery(filters: JobFilters, columns: JobColumns): JobsQu
   const recent = "COALESCE(published_at, fetched_at) DESC, id DESC";
   let orderBy = recent;
   const orderParams: (string | number)[] = [];
-  const terms = [search, ...techs].filter(Boolean);
+  const terms = [search].filter(Boolean);
   if (filters.sort === "relevance" && terms.length) {
     orderBy = `(${terms
       .map(() => "(title LIKE ?) * 3 + (company LIKE ?) * 2 + COALESCE(description LIKE ?, 0)")
@@ -230,7 +220,6 @@ export function filterJobsLocally<T extends FilterableJob>(jobs: T[], filters: J
     const city = norm(job.city);
     const state = norm(job.state);
     const place = `${city} ${state} ${norm(job.location)}`;
-    const body = `${title} ${norm(job.description)} ${norm(Array.isArray(job.skills) ? job.skills.join(" ") : job.skills)}`;
     if (filters.search.trim() && !title.includes(norm(filters.search)) && !company.includes(norm(filters.search))) return false;
     if (filters.location.trim() && !place.includes(norm(filters.location))) return false;
     if (filters.state && state !== norm(filters.state) && state !== norm(STATE_NAMES[filters.state])) return false;
@@ -253,8 +242,7 @@ export function filterJobsLocally<T extends FilterableJob>(jobs: T[], filters: J
       if (!Number.isFinite(posted) || now.getTime() - posted > Number(filters.period) * 86_400_000) return false;
     }
     if (filters.source && norm(job.source) !== norm(filters.source)) return false;
-    const techs = parseTechs(filters.tech).map(norm);
-    if (techs.length && !techs.some((t) => body.includes(t))) return false;
+    if (filters.area && norm(job.area) !== norm(filters.area)) return false;
     const salary = Number(job.salary_max ?? job.salary_min ?? 0) || 0;
     if (filters.minSalary && salary < Number(filters.minSalary)) return false;
     if (filters.salary === "with" && salary <= 0) return false;
@@ -267,7 +255,7 @@ export function filterJobsLocally<T extends FilterableJob>(jobs: T[], filters: J
     return matches.sort((a, b) => (Number(b.salary_max ?? b.salary_min) || 0) - (Number(a.salary_max ?? a.salary_min) || 0));
   }
   if (filters.sort === "relevance") {
-    const terms = [filters.search, ...parseTechs(filters.tech)].map(norm).filter(Boolean);
+    const terms = [filters.search].map(norm).filter(Boolean);
     const score = (job: T) => terms.reduce((sum, t) =>
       sum + (norm(job.title).includes(t) ? 3 : 0) + (norm(job.company).includes(t) ? 2 : 0) + (norm(job.description).includes(t) ? 1 : 0), 0);
     return matches.sort((a, b) => score(b) - score(a) || time(b) - time(a));

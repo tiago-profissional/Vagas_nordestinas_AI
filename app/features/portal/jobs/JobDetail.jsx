@@ -345,7 +345,7 @@ function JobDetail({
 
       {skills.length > 0 && (
         <div className="jd-section">
-          <h3 className="jd-section-title">🛠️ Tecnologias e habilidades</h3>
+          <h3 className="jd-section-title">🛠️ Habilidades</h3>
           <div className="jd-benefits">
             {skills.map((skill, index) => (
               <span key={`${skill}-${index}`} className="jd-benefit-badge">

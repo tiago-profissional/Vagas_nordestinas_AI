@@ -62,7 +62,7 @@ export function FiltersCard({ filters, areas, onChange, onClear }: Props) {
             id="f-q"
             type="search"
             className={fieldClass}
-            placeholder="Ex.: React, back-end, dados..."
+            placeholder="Ex.: vendas, enfermagem, motorista..."
             value={filters.q}
             onChange={(e) => onChange({ q: e.target.value })}
           />
