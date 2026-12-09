@@ -36,14 +36,14 @@ async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   return data as T;
 }
 
-// Currículo confirmado (null se ainda não houver) e as 5 vagas mais próximas
+// Currículo confirmado (null se ainda não houver), as 5 vagas mais próximas e as áreas existentes
 export function fetchMatches(filters: JobFilters, signal?: AbortSignal) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
     if (value === false) params.set(key, "0"); // "não incluir" precisa ir; o padrão é incluir
     else if (typeof value === "string" && value) params.set(key, value); // filtro vazio não vai na URL
   }
-  return get<{ resume: Resume | null; jobs: RankedJob[] }>(`/api/compare?${params}`, signal);
+  return get<{ resume: Resume | null; jobs: RankedJob[]; areas: string[] }>(`/api/compare?${params}`, signal);
 }
 
 export function fetchJobExplanation(jobId: string, signal?: AbortSignal) {

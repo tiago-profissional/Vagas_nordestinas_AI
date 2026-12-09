@@ -34,6 +34,24 @@ check("nota 100 e termos encontrados", r.data.jobs[0]?.score === 100 && r.data.j
 check("a outra vaga fica com nota 0", r.data.jobs[1]?.score === 0);
 r = await call(A.cookie, "GET", "/api/compare?q=Zcmp&mode=presencial");
 check("filtro de modalidade", r.data.jobs.length === 1 && r.data.jobs[0].job.mode === "presencial");
+// Área profissional e "incluir vagas que não informam".
+const hex = (text) => `CONVERT(0x${Buffer.from(text).toString("hex")} USING utf8mb4)`;
+sql(`UPDATE jobs SET category=${hex("Tecnologia")} WHERE title='Zcmp Dev React'`);
+sql(`UPDATE jobs SET category=${hex("Compras & Logística")} WHERE title='Zcmp Dev Java'`);
+sql("INSERT INTO jobs (source,title,company,description,published_at) VALUES ('t','Zcmp Sem Dados','Empresa','Texto.',NOW())");
+const names = (res) => res.data.jobs.map(({ job }) => job.title).sort().join("|");
+r = await call(A.cookie, "GET", "/api/compare?q=Zcmp");
+check("as áreas existentes vêm para o filtro", ["Tecnologia", "Compras & Logística"].every((a) => r.data.areas.includes(a)), r.data.areas);
+check("a vaga leva a sua área; sem área fica vazia",
+  r.data.jobs.find(({ job }) => job.title === "Zcmp Dev React")?.job.area === "Tecnologia" && r.data.jobs.find(({ job }) => job.title === "Zcmp Sem Dados")?.job.area === "");
+r = await call(A.cookie, "GET", "/api/compare?q=Zcmp&area=Tecnologia");
+check("filtro de área", names(r) === "Zcmp Dev React", names(r));
+r = await call(A.cookie, "GET", `/api/compare?q=Zcmp&area=${encodeURIComponent("Compras & Logística")}`);
+check("área com & e acento", names(r) === "Zcmp Dev Java", names(r));
+r = await call(A.cookie, "GET", "/api/compare?q=Zcmp&mode=presencial");
+check("modalidade inclui a vaga que não informa", names(r) === "Zcmp Dev Java|Zcmp Sem Dados", names(r));
+r = await call(A.cookie, "GET", "/api/compare?q=Zcmp&mode=presencial&modeUnknown=0");
+check("desligado, só quem informa", names(r) === "Zcmp Dev Java", names(r));
 r = await call(B.cookie, "GET", "/api/compare");
 check("B não recebe o currículo de A", r.status === 200 && r.data.resume === null);
 

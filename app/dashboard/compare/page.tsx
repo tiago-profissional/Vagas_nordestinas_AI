@@ -14,6 +14,7 @@ export default function ComparePage() {
   const [filters, setFilters] = useState<JobFilters>(EMPTY_FILTERS);
   const [ranked, setRanked] = useState<RankedJob[]>([]);
   const [resume, setResume] = useState<Resume | null>(null);
+  const [areas, setAreas] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<CompareError | null>(null);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
@@ -31,6 +32,7 @@ export default function ComparePage() {
         setError(null);
         setResume(data.resume);
         setRanked(data.jobs);
+        setAreas(data.areas);
       } catch (failure) {
         if (controller.signal.aborted) return;
         setError(failure instanceof CompareError ? failure : new CompareError("Não foi possível carregar as vagas.", 0));
@@ -105,7 +107,7 @@ export default function ComparePage() {
         />
       )}
 
-      <FiltersCard filters={filters} areas={[]} onChange={updateFilters} onClear={() => updateFilters(EMPTY_FILTERS)} />
+      <FiltersCard filters={filters} areas={areas} onChange={updateFilters} onClear={() => updateFilters(EMPTY_FILTERS)} />
 
       {error && <p role="alert" className="cmp-next__text">{error.message}</p>}
       {loading && !error && <p className="cmp-next__text">Carregando vagas...</p>}

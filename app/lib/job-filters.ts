@@ -92,7 +92,7 @@ export function parseJobFilters(params: ParamsReader): JobFilters {
     employmentType: oneOf(params.get("employmentType"), CONTRACT_FILTERS),
     period: oneOf(params.get("period"), PERIOD_FILTERS),
     source: /^[\p{L}\p{N} ._-]{1,50}$/u.test(source) ? source : "",
-    area: /^[\p{L}\p{N} ._-]{1,50}$/u.test(area) ? area : "",
+    area: /^[\p{L}\p{N} ._&/,()+-]{1,50}$/u.test(area) ? area : "",
     minSalary: /^[1-9]\d{0,6}$/.test(minSalary) && Number(minSalary) <= 1_000_000 ? minSalary : "",
     salary: oneOf(params.get("salary"), SALARY_PRESENCE),
     modeUnknown: params.get("modeUnknown") !== "0",
