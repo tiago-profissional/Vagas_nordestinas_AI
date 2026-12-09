@@ -1,16 +1,19 @@
 // Desempenho da busca com 5.000 vagas fictícias. SÓ no banco temporário.
 // Mede busca, filtros, paginação e a comparação; confere as contagens.
+// Além das 5.000 vagas coletadas, entram RECRUITERS vagas de recrutadores (padrão 200),
+// porque a busca junta as duas tabelas. RECRUITERS=0 mede só a tabela jobs.
 // Uso, com o servidor isolado no ar: node scripts/tests/perf-vagas.mjs
 // LIMIT_MS muda o que conta como lento (padrão 500).
 import { execFileSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
 
-import { call, check, sql, summary, waitServer } from "./helpers.mjs";
+import { call, check, signup, sql, summary, waitServer } from "./helpers.mjs";
 import { userWithResume, PROFILE } from "./fase31.mjs";
 
 const TOTAL = 5000;
 const LIMIT_MS = Number(process.env.LIMIT_MS) || 500;
 const RUNS = 12;
+const RECRUITERS = process.env.RECRUITERS === undefined ? 200 : Number(process.env.RECRUITERS);
 
 // Gerador com semente fixa: a mesma massa a cada rodada.
 let seed = 1234;
@@ -53,8 +56,27 @@ for (let start = 0; start < TOTAL; start += 100) {
 }
 sql("ANALYZE TABLE jobs");
 
+// Vagas de recrutadores (employer_jobs): sempre com modalidade, algumas sem link.
+sql("DELETE FROM employer_jobs");
+if (RECRUITERS > 0) {
+  const owner = await signup("perf-recrutador");
+  const recruiterRow = () => {
+    const [city, state] = pick(PLACES);
+    const salary = random() < 0.3 ? 1500 + Math.floor(random() * 80) * 100 : null;
+    return `(${Number(owner.id)},${text(pick(JOBS))},${text(`Recrutador ${Math.floor(random() * 40)}`)},${text(city)},'${state.slice(0, 2).toUpperCase()}',` +
+      `'${pick(["remote", "onsite", "hybrid"])}',${text(pick(["full_time", "part_time", "clt", "pj", "internship"]))},${salary ?? "NULL"},${salary ? salary + 800 : "NULL"},` +
+      `${text(description())},${random() < 0.7 ? "'https://example.com/r'" : "NULL"},NOW() - INTERVAL ${Math.floor(random() * 90)} DAY)`;
+  };
+  for (let start = 0; start < RECRUITERS; start += 100) {
+    load(`INSERT INTO employer_jobs (user_id,title,company,city,state,work_mode,employment_type,salary_min,salary_max,description,url,created_at)
+          VALUES ${Array.from({ length: Math.min(100, RECRUITERS - start) }, recruiterRow).join(",")};`);
+  }
+  sql("ANALYZE TABLE employer_jobs");
+}
+
 const n = (where) => Number(sql(`SELECT COUNT(*) FROM jobs${where ? ` WHERE ${where}` : ""}`));
-console.log(`Vagas: ${n()}. Sem modalidade: ${n("work_mode IS NULL")}, sem nível no campo: ${n("seniority IS NULL")}, sem contrato: ${n("employment_type IS NULL")}.`);
+const r = (where) => Number(sql(`SELECT COUNT(*) FROM employer_jobs WHERE status='Ativa'${where ? ` AND ${where}` : ""}`));
+console.log(`Vagas coletadas: ${n()}; de recrutadores: ${r()}. Sem modalidade: ${n("work_mode IS NULL")}, sem nível no campo: ${n("seniority IS NULL")}, sem contrato: ${n("employment_type IS NULL")}.`);
 console.log(`Tamanho da tabela: ${sql("SELECT ROUND((data_length+index_length)/1048576,1) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='jobs'")} MB\n`);
 
 const get = (query) => call(null, "GET", `/portal/api/database-jobs?${query}`);
@@ -103,9 +125,11 @@ for (const [name, query] of SCENARIOS) await measure(name, () => get(query));
 
 // Contagens conferidas direto no banco.
 const count = async (query) => (await get(query)).data.totalCount;
-check("modalidade soma informadas e não informadas", (await count("mode=remote")) === n("work_mode = 'remote' OR work_mode IS NULL"));
-check("modalidade só informadas", (await count("mode=remote&modeUnknown=0")) === n("work_mode = 'remote'"));
-check("contrato soma informadas e não informadas", (await count("employmentType=clt")) === n("employment_type = 'clt' OR employment_type IS NULL"));
+check("lista sem filtro soma as duas origens", (await count("")) === n() + r());
+check("modalidade soma informadas e não informadas", (await count("mode=remote")) === n("work_mode = 'remote' OR work_mode IS NULL") + r("work_mode = 'remote'"));
+check("modalidade só informadas", (await count("mode=remote&modeUnknown=0")) === n("work_mode = 'remote'") + r("work_mode = 'remote'"));
+check("contrato soma informadas e não informadas", (await count("employmentType=clt")) === n("employment_type = 'clt' OR employment_type IS NULL") + r("employment_type = 'clt'"));
+check("fonte Recrutador traz só as de recrutadores", (await count("source=Recrutador")) === r());
 
 // Paginação: percorrer tudo não repete nem perde vaga.
 for (const query of ["", "mode=hybrid&employmentType=pj", "sort=salary"]) {

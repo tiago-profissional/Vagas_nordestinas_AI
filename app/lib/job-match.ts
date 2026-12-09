@@ -8,7 +8,7 @@ import type { Contract, JobFilters as CompareFilters, RankedJob, Seniority, Work
 import { getAuthPool } from "./auth";
 import { getJobAreas } from "./job-areas";
 import { buildJobsQuery, likePattern, parseJobFilters } from "./job-filters";
-import { findPublicJob, getPublicSetup, jobsFrom, originSelect, publicJobId, type JobOrigin } from "./public-jobs";
+import { findPublicJob, getPublicSetup, hasActiveRecruiterJobs, jobsFrom, originSelect, publicJobId, type JobOrigin } from "./public-jobs";
 import { compareWithJob, matchScore } from "./resume-compare";
 import type { ResumeProfile } from "./resume-profile";
 
@@ -66,7 +66,8 @@ export async function rankJobs(profile: ResumeProfile, params: URLSearchParams):
   const pool = getAuthPool();
   const { category, areas } = await getJobAreas(pool);
   // Vagas de recrutadores entram na mesma lista (id recruiter-<n>).
-  const setup = await getPublicSetup(pool);
+  const base = await getPublicSetup(pool);
+  const setup = { ...base, recruiter: await hasActiveRecruiterJobs(pool, base) };
   const query = buildJobsQuery(filters, { salary: false, category, origin: setup.recruiter });
   const from = jobsFrom(setup, { salary: false, category, description: true });
   // Para "mais compatíveis", o banco todo é pré-ordenado pelas habilidades da pessoa.
