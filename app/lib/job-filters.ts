@@ -12,6 +12,15 @@ export const NORDESTE_FIRST_STATES = [
   "AC", "AM", "AP", "DF", "ES", "GO", "MG", "MS", "MT", "PA", "PR", "RJ", "RO", "RR", "RS", "SC", "SP", "TO",
 ] as const;
 
+// A tela filtra por sigla, mas o scraper grava o nome do estado por extenso.
+const STATE_NAMES: Record<string, string> = {
+  AC: "Acre", AL: "Alagoas", AM: "Amazonas", AP: "Amapá", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal",
+  ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MG: "Minas Gerais", MS: "Mato Grosso do Sul",
+  MT: "Mato Grosso", PA: "Pará", PB: "Paraíba", PE: "Pernambuco", PI: "Piauí", PR: "Paraná",
+  RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RO: "Rondônia", RR: "Roraima", RS: "Rio Grande do Sul",
+  SC: "Santa Catarina", SE: "Sergipe", SP: "São Paulo", TO: "Tocantins",
+};
+
 export const WORK_MODE_OPTIONS = { remote: "Remoto", hybrid: "Híbrido", onsite: "Presencial" } as const;
 export const SENIORITY_FILTERS = {
   estagio: "Estágio", junior: "Júnior", pleno: "Pleno", senior: "Sênior", especialista: "Especialista",
@@ -130,7 +139,7 @@ const CONTRACT_VALUES: Record<string, string[]> = {
 const SENIORITY_PATTERNS: Record<string, string[]> = {
   estagio: ["%estág%", "%estag%", "%intern%", "%trainee%"],
   junior: ["%júnior%", "%junior%", "% jr%", "jr%"],
-  pleno: ["%pleno%", "%mid-level%", "%mid level%"],
+  pleno: ["%pleno%", "%mid-level%", "%mid level%", "%mid_level%"],
   senior: ["%sênior%", "%senior%", "% sr%", "sr%"],
   especialista: ["%especialista%", "%specialist%", "%staff%", "%principal%"],
 };
@@ -158,7 +167,7 @@ export function buildJobsQuery(filters: JobFilters, columns: JobColumns): JobsQu
   if (search) add("(title LIKE ? OR company LIKE ?)", likePattern(search), likePattern(search));
   const location = filters.location.trim();
   if (location) add("(city LIKE ? OR state LIKE ?)", likePattern(location), likePattern(location));
-  if (filters.state) add("UPPER(TRIM(state)) = ?", filters.state);
+  if (filters.state) add("UPPER(TRIM(state)) IN (?, ?)", filters.state, STATE_NAMES[filters.state].toUpperCase());
   if (filters.city.trim()) add("city LIKE ?", likePattern(filters.city.trim()));
   if (MODE_VALUES[filters.mode]) {
     const values = MODE_VALUES[filters.mode];
@@ -224,7 +233,7 @@ export function filterJobsLocally<T extends FilterableJob>(jobs: T[], filters: J
     const body = `${title} ${norm(job.description)} ${norm(Array.isArray(job.skills) ? job.skills.join(" ") : job.skills)}`;
     if (filters.search.trim() && !title.includes(norm(filters.search)) && !company.includes(norm(filters.search))) return false;
     if (filters.location.trim() && !place.includes(norm(filters.location))) return false;
-    if (filters.state && state !== norm(filters.state)) return false;
+    if (filters.state && state !== norm(filters.state) && state !== norm(STATE_NAMES[filters.state])) return false;
     if (filters.city.trim() && !place.includes(norm(filters.city))) return false;
     if (MODE_VALUES[filters.mode]) {
       const mode = norm(job.work_mode ?? job.workModel ?? job.work_model);
