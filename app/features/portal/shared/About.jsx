@@ -1,3 +1,4 @@
+import { Link } from "./navigation/router";
 import "../styles/shared/About.css";
 
 export default function About() {
@@ -8,102 +9,90 @@ export default function About() {
           <h1 className="about-title">Sobre o Vagas Nordestinas</h1>
 
           <p className="about-description">
-            Vagas Nordestinas é uma plataforma de vagas de emprego desenvolvida
-            como projeto de portfólio. O objetivo do projeto é simular um job
-            board real, permitindo visualizar vagas, criar novas oportunidades,
-            editar vagas existentes e navegar entre diferentes páginas com uma
-            arquitetura moderna baseada em API REST.
+            O Vagas Nordestinas é um portal de vagas de emprego de todas as
+            áreas, com um olhar especial para o Nordeste. Nele você busca vagas,
+            salva as que interessam, acompanha suas candidaturas e prepara o
+            currículo. É também um projeto de portfólio.
           </p>
 
           <div className="about-grid">
             <div className="about-card">
-              <h2>Tecnologias</h2>
+              <h2>Para quem procura trabalho</h2>
               <ul>
-                <li>React</li>
-                <li>React Router</li>
-                <li>Vite</li>
-                <li>API REST em PHP</li>
-                <li>MySQL</li>
-                <li>CSS</li>
+                <li>Busca por palavra, local, área, modalidade, nível e contrato</li>
+                <li>Vagas salvas e acompanhamento das candidaturas</li>
+                <li>Currículo em PDF ou DOCX, com revisão do que foi lido</li>
+                <li>Comparação do currículo com as vagas</li>
+                <li>Sugestões de texto e carta de apresentação</li>
+                <li>Assistente de ajuda e chamados de suporte</li>
               </ul>
             </div>
 
             <div className="about-card">
-              <h2>Funcionalidades</h2>
+              <h2>Tecnologias</h2>
               <ul>
-                <li>Listagem de vagas</li>
-                <li>Detalhes da vaga</li>
-                <li>Criação de vagas</li>
-                <li>Edição de vagas</li>
-                <li>Exclusão de vagas</li>
-                <li>Página 404 personalizada</li>
-                <li>Consumo de API REST</li>
+                <li>Next.js e React</li>
+                <li>TypeScript</li>
+                <li>MySQL / MariaDB</li>
+                <li>Google Gemini, só com a sua autorização</li>
+                <li>CSS</li>
               </ul>
             </div>
           </div>
 
           <div className="about-extra">
             <div className="about-section">
-              <h2>Objetivo do Projeto</h2>
+              <h2>De onde vêm as vagas</h2>
               <p>
-                Este projeto foi desenvolvido para demonstrar habilidades em
-                desenvolvimento frontend utilizando React, manipulação de estado,
-                arquitetura baseada em componentes e integração com APIs REST.
-                A aplicação simula uma plataforma real de vagas de emprego.
+                As vagas da busca são coletadas de fontes externas, como a
+                Adzuna, e a candidatura acontece no site ou no contato indicado
+                em cada uma. Muitas não informam modalidade, nível ou tipo de
+                contrato: nesses casos o portal não preenche a informação por
+                conta própria.
+              </p>
+            </div>
+
+            <div className="about-section">
+              <h2>Inteligência artificial e seus dados</h2>
+              <p>
+                O currículo só é enviado ao Google Gemini se você autorizar, e
+                a autorização pode ser retirada quando quiser. Notas e sugestões
+                são um apoio e não garantem contratação. Os detalhes estão na{" "}
+                <Link to="/politica-de-privacidade">Política de Privacidade</Link>.
               </p>
             </div>
 
             <div className="about-section">
               <h2>Arquitetura</h2>
               <p>
-                O frontend foi construído em React utilizando Vite para build e
-                React Router para navegação. A aplicação consome uma API REST
-                construída em PHP que realiza operações de CRUD em um banco de
-                dados MySQL para gerenciamento das vagas.
+                Uma aplicação Next.js reúne as telas e as rotas de API, que
+                gravam e consultam um banco MySQL. As páginas usam uma política
+                de segurança de conteúdo (CSP) e o acesso administrativo é
+                conferido no servidor.
               </p>
             </div>
 
             <div className="about-section">
               <h2>Meu Papel</h2>
               <p>
-                Fui responsável pelo desenvolvimento completo da aplicação,
-                incluindo interface em React, estrutura de rotas, integração com
-                API, gerenciamento de estado, tratamento de erros e organização
-                da arquitetura do projeto.
+                Sou responsável pelo desenvolvimento da aplicação: telas, rotas
+                de API, banco de dados, segurança e os recursos de inteligência
+                artificial.
               </p>
-            </div>
-
-            <div className="about-section">
-              <h2>Destaques do Projeto</h2>
-              <ul className="about-highlights">
-                <li>Arquitetura baseada em componentes</li>
-                <li>Integração completa com API REST</li>
-                <li>CRUD completo de vagas</li>
-                <li>Roteamento dinâmico</li>
-                <li>Tratamento de estados de erro e loading</li>
-              </ul>
             </div>
 
             <div className="about-section">
               <h2>Links</h2>
               <div className="about-links">
                 <a
-                  href="https://github.com/tiago-profissional/Vagas-nordestinas"
+                  href="https://github.com/tiago-profissional/Vagas_nordestinas_AI"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
                   Repositório no GitHub
                 </a>
 
-                <a
-                  href="https://vagasnordestinas.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Demonstração ao vivo
-                </a>
-
-                <span>Demonstração em vídeo em breve</span>
+                <Link to="/ajuda">Artigos de ajuda</Link>
               </div>
             </div>
           </div>
