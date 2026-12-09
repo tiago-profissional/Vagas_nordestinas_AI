@@ -29,9 +29,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
   ]),
   article("buscar-vagas", "Como buscar vagas", ["busca", "pesquisar", "procurar", "filtro", "remoto", "cidade", "vaga", "area"], [
     "Na página inicial, digite o cargo ou a empresa no campo de busca e, se quiser, a cidade ou o estado.",
-    "Você pode filtrar por vagas apenas remotas e pelo tipo de contratação, meio período ou tempo integral. O botão Limpar filtros volta à lista completa.",
+    "Você pode filtrar por vagas remotas e pelo tipo de contratação, meio período ou tempo integral. O botão Limpar filtros volta à lista completa.",
+    "Muitas vagas não informam modalidade, senioridade ou tipo de contrato. Por isso, cada um desses filtros tem a opção Incluir vagas que não informam, ligada por padrão. Desmarque para ver só as vagas que informam o que você escolheu.",
     "Em Mais filtros há modalidade, senioridade, tipo de contrato, estado, cidade, área, data de publicação e fonte. O filtro de área aparece quando as vagas têm essa informação. Em Ordenar por você escolhe a ordem da lista.",
-  ], 3),
+  ], 4),
   article("candidatura", "Como me candidatar e acompanhar candidaturas", ["candidatar", "candidatura", "inscricao", "aplicar", "acompanhar", "status"], [
     "Abra a vaga e clique em Candidatar-se. A candidatura continua no site ou no contato indicado pela empresa, e o portal guarda o registro em Minhas Candidaturas.",
     "É preciso estar com a conta aberta para registrar a candidatura. Ela começa como Preparada até você confirmar o envio.",

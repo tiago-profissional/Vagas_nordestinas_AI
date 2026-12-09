@@ -8,6 +8,9 @@ export const EMPTY_FILTERS: JobFilters = {
   mode: "",
   seniority: "",
   contract: "",
+  modeUnknown: true,
+  seniorityUnknown: true,
+  contractUnknown: true,
   sort: "match",
 };
 
@@ -37,7 +40,8 @@ async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
 export function fetchMatches(filters: JobFilters, signal?: AbortSignal) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
-    if (value) params.set(key, value); // filtro vazio não vai na URL
+    if (value === false) params.set(key, "0"); // "não incluir" precisa ir; o padrão é incluir
+    else if (typeof value === "string" && value) params.set(key, value); // filtro vazio não vai na URL
   }
   return get<{ resume: Resume | null; jobs: RankedJob[] }>(`/api/compare?${params}`, signal);
 }

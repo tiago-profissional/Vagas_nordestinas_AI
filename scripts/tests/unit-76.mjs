@@ -58,7 +58,39 @@ check("local: relevância prioriza título", local("search=react&sort=relevance"
 const scraped = [{ id: 7, title: "Enfermeiro", state: "Rio Grande do Norte", seniority: "mid_level" }, { id: 8, title: "Vendedor", state: "Paraiba" }];
 const found = (q) => filterJobsLocally(scraped.map((j) => ({ ...j })), parse(q), now).map((j) => j.id).join(",");
 check("local: sigla acha estado por extenso", found("state=RN") === "7" && found("state=PB") === "8");
-check("local: pleno acha mid_level", found("seniority=pleno") === "7");
+check("local: pleno acha mid_level", found("seniority=pleno&seniorityUnknown=0") === "7" && found("seniority=pleno") === "7,8");
 check("SQL do estado recebe sigla e nome", sql("state=PI").params.join(",") === "PI,PIAUÍ");
+// "Incluir vagas que não informam": ligado por padrão, sem supor valor nenhum.
+check("incluir não informadas começa ligado", parse("").modeUnknown && parse("").seniorityUnknown && parse("").contractUnknown);
+check("desligar vai para a URL e volta", jobFiltersToQuery(parse("mode=remote&modeUnknown=0")).toString() === "mode=remote&modeUnknown=0" && !parse("mode=remote&modeUnknown=0").modeUnknown);
+check("sem o filtro escolhido, a opção não suja a URL nem conta como filtro", jobFiltersToQuery(parse("modeUnknown=0&seniorityUnknown=0&contractUnknown=0")).toString() === "" && !hasActiveJobFilters(parse("modeUnknown=0")));
+check("valor estranho na opção fica ligado", parse(`mode=remote&modeUnknown=${EVIL}`).modeUnknown);
+for (const flags of ["", "&modeUnknown=0&seniorityUnknown=0&contractUnknown=0"]) {
+  const q = sql(`mode=onsite&seniority=especialista&employmentType=clt${flags}`);
+  check(`nº de ? bate (não informadas ${flags ? "fora" : "dentro"})`, count(q.where) === q.params.length);
+}
+check("sem filtro, nada de modalidade, nível ou contrato no SQL", !/work_mode|seniority|employment_type/.test(sql("").where));
+
+const mixed = [
+  { id: 1, title: "Vendedor", work_mode: "remote", employment_type: "CLT", seniority: "junior" },
+  { id: 2, title: "Vendedor", work_mode: "onsite", employment_type: "PJ", seniority: "senior" },
+  { id: 3, title: "Motorista" },
+  { id: 4, title: "Cozinheiro", work_mode: "Não informado", employment_type: "Não informado", seniority: "unknown" },
+];
+const mix = (q) => filterJobsLocally(mixed.map((j) => ({ ...j })), parse(q), now).map((j) => j.id).sort().join(",");
+check("modalidade com e sem as não informadas", mix("mode=remote") === "1,3,4" && mix("mode=remote&modeUnknown=0") === "1");
+check("contrato com e sem as não informadas", mix("employmentType=clt") === "1,3,4" && mix("employmentType=clt&contractUnknown=0") === "1");
+check("nível com e sem as não informadas", mix("seniority=junior") === "1,3,4" && mix("seniority=junior&seniorityUnknown=0") === "1");
+check("três filtros juntos", mix("mode=onsite&seniority=senior&employmentType=pj") === "2,3,4");
+
+const words = [
+  { id: 1, title: "Enfermeiro de Internação" }, { id: 2, title: "Instalador de Internet" }, { id: 3, title: "Cozinheiro Principal" },
+  { id: 4, title: "Estagiária de Pedagogia" }, { id: 5, title: "Auxiliar Jr." }, { id: 6, title: "Software Intern" },
+];
+const word = (q) => filterJobsLocally(words.map((j) => ({ ...j })), parse(q), now).map((j) => j.id).sort().join(",");
+check("estágio só por palavra inteira", word("seniority=estagio&seniorityUnknown=0") === "4,6");
+check("principal no título não vira especialista", word("seniority=especialista&seniorityUnknown=0") === "");
+check("nível escrito no título não entra como não informado", word("seniority=senior") === "1,2,3");
+
 console.log(`\n${ok} de ${ok + fail} passaram`);
 process.exitCode = fail ? 1 : 0;

@@ -22,6 +22,34 @@
   color: var(--cor-titulo);
 }
 
+.job-filters__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.job-filters__unknown {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--cor-titulo);
+  cursor: pointer;
+}
+
+.job-filters__unknown input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--cor-primaria);
+}
+
+.job-filters__unknown:has(input:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .job-filters__field select,
 .job-filters__field input {
   width: 100%;

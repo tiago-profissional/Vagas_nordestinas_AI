@@ -56,6 +56,9 @@ export async function rankJobs(profile: ResumeProfile, params: URLSearchParams):
     mode: MODES[params.get("mode") ?? ""] ?? "",
     seniority: params.get("seniority") ?? "",
     employmentType: CONTRACTS[params.get("contract") ?? ""] ?? "",
+    modeUnknown: params.get("modeUnknown") ?? "",
+    seniorityUnknown: params.get("seniorityUnknown") ?? "",
+    contractUnknown: params.get("contractUnknown") ?? "",
   }));
   const query = buildJobsQuery(filters, { salary: false });
   // Para "mais compatíveis", o banco todo é pré-ordenado pelas habilidades da pessoa.

@@ -25,6 +25,9 @@ export interface JobFilters {
   mode: WorkMode | "";
   seniority: Seniority | "";
   contract: Contract | "";
+  modeUnknown: boolean; // incluir vagas que não informam
+  seniorityUnknown: boolean;
+  contractUnknown: boolean;
   sort: "match" | "recentes";
 }
 
