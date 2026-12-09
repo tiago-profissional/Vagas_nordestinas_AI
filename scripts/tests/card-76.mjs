@@ -26,7 +26,7 @@ check("ordem padrão: mais recente primeiro", titles(await get("search=Z76"))[0]
 check("modalidade", only(await get("search=Z76&mode=hybrid"), "Z76 Dados Pleno"));
 check("estado", only(await get("search=Z76&state=RN"), "Z76 Analista Senior"));
 check("cidade", only(await get("search=Z76&city=Fortaleza"), "Z76 Dados Pleno"));
-check("senioridade", only(await get("search=Z76&seniority=senior"), "Z76 Analista Senior"));
+check("senioridade", only(await get("search=Z76&seniority=senior&seniorityUnknown=0"), "Z76 Analista Senior"));
 check("contrato", only(await get("search=Z76&employmentType=pj"), "Z76 Analista Senior"));
 check("período 7 dias", only(await get("search=Z76&period=7"), "Z76 Dev React Junior", "Z76 Dados Pleno"));
 check("fonte", only(await get("search=Z76&source=TesteB"), "Z76 Analista Senior"));
@@ -70,5 +70,30 @@ for (const [title, state, area] of [["Y76 Enfermeiro", "Paraíba", "Saúde"], ["
 check("sigla acha estado por extenso", only(await get("search=Y76&state=PB"), "Y76 Enfermeiro") && only(await get("search=Y76&state=RN"), "Y76 Pedreiro"));
 check("área com acento", only(await get(`search=Y76&area=${encodeURIComponent("Saúde")}`), "Y76 Enfermeiro"));
 check("pleno acha mid_level", (await get("search=Y76&seniority=pleno")).data.totalCount === 2);
+
+// "Incluir vagas que não informam": vazio, NULL e título com palavras parecidas.
+const plain = (title, extra = {}) => {
+  const j = { work_mode: "NULL", seniority: "NULL", employment_type: "NULL", ...extra };
+  sql(`INSERT INTO jobs (source,title,company,work_mode,seniority,employment_type,published_at)
+       VALUES ('TesteA',${utf8(title)},'X76',${j.work_mode},${j.seniority},${j.employment_type},NOW())`);
+};
+plain("X76 Remoto CLT Junior", { work_mode: "'remote'", seniority: "'junior'", employment_type: "'clt'" });
+plain("X76 Presencial PJ Senior", { work_mode: "'onsite'", seniority: "'senior'", employment_type: "'pj'" });
+plain("X76 Sem nada");
+plain("X76 Vazios", { work_mode: "''", seniority: "'  '", employment_type: "''" });
+plain("X76 Enfermeiro de Internação");
+plain("X76 Estagiária de Pedagogia");
+plain("X76 Cozinheiro Principal");
+const x = async (q) => titles(await get(`search=X76&${q}`)).map((t) => t.slice(4)).sort().join("|");
+const SILENT = ["Cozinheiro Principal", "Enfermeiro de Internação", "Sem nada", "Vazios"];
+const list = (...names) => names.sort().join("|");
+check("modalidade inclui quem não informa", (await x("mode=remote")) === list("Remoto CLT Junior", "Estagiária de Pedagogia", ...SILENT));
+check("modalidade só quem informa", (await x("mode=remote&modeUnknown=0")) === "Remoto CLT Junior");
+check("contrato inclui quem não informa", (await x("employmentType=pj")) === list("Presencial PJ Senior", "Estagiária de Pedagogia", ...SILENT));
+check("contrato só quem informa", (await x("employmentType=pj&contractUnknown=0")) === "Presencial PJ Senior");
+check("nível inclui só quem não diz nível nenhum", (await x("seniority=junior")) === list("Remoto CLT Junior", ...SILENT));
+check("estágio não pega Internação", (await x("seniority=estagio&seniorityUnknown=0")) === "Estagiária de Pedagogia");
+check("principal no título não vira especialista", (await x("seniority=especialista&seniorityUnknown=0")) === "");
+check("a vaga sem dado volta vazia, sem valor suposto", (await get("search=X76 Sem")).data.jobs.every((j) => j.work_mode === "" && j.seniority === "" && j.employment_type === ""));
 sql("DELETE FROM jobs WHERE source IN ('TesteA','TesteB')");
 summary();

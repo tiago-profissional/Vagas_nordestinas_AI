@@ -225,6 +225,7 @@ export default function Home({ loadJobs }) {
               setLocation={(value) => setFilter("location", value)}
               onlyRemote={filters.mode === "remote"}
               setOnlyRemote={(value) => setFilter("mode", value ? "remote" : "")}
+              allModes={!filters.mode}
               employmentType={filters.employmentType}
               setEmploymentType={(value) => setFilter("employmentType", value)}
               onClearAll={clearFilters}

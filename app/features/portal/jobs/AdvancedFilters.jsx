@@ -23,6 +23,25 @@ function Select({ label, value, onChange, options, empty = "Todos" }) {
   );
 }
 
+// Um filtro e, embaixo, a opção de manter as vagas que não dizem nada sobre ele.
+function WithUnknown({ filters, setFilter, name, flag, ...select }) {
+  const chosen = Boolean(filters[name]);
+  return (
+    <div className="job-filters__group">
+      <Select value={filters[name]} onChange={(value) => setFilter(name, value)} {...select} />
+      <label className="job-filters__unknown">
+        <input
+          type="checkbox"
+          checked={!chosen || filters[flag]}
+          disabled={!chosen}
+          onChange={(event) => setFilter(flag, event.target.checked)}
+        />
+        <span>Incluir vagas que não informam</span>
+      </label>
+    </div>
+  );
+}
+
 function Text({ label, value, onChange, ...props }) {
   return (
     <label className="job-filters__field">
@@ -39,11 +58,12 @@ export function SortSelect({ value, onChange, salary }) {
 
 export default function AdvancedFilters({ filters, setFilter, facets }) {
   const set = (key) => (value) => setFilter(key, value);
+  const shared = { filters, setFilter };
   return (
     <div className="job-filters__grid">
-      <Select label="Modalidade" value={filters.mode} onChange={set("mode")} options={Object.entries(WORK_MODE_OPTIONS)} empty="Todas" />
-      <Select label="Senioridade" value={filters.seniority} onChange={set("seniority")} options={Object.entries(SENIORITY_FILTERS)} empty="Todas" />
-      <Select label="Tipo de contrato" value={filters.employmentType} onChange={set("employmentType")} options={Object.entries(CONTRACT_FILTERS)} />
+      <WithUnknown {...shared} name="mode" flag="modeUnknown" label="Modalidade" options={Object.entries(WORK_MODE_OPTIONS)} empty="Todas" />
+      <WithUnknown {...shared} name="seniority" flag="seniorityUnknown" label="Senioridade" options={Object.entries(SENIORITY_FILTERS)} empty="Todas" />
+      <WithUnknown {...shared} name="employmentType" flag="contractUnknown" label="Tipo de contrato" options={Object.entries(CONTRACT_FILTERS)} />
       <Select label="Estado" value={filters.state} onChange={set("state")} options={NORDESTE_FIRST_STATES.map((uf) => [uf, uf])} />
       <Text label="Cidade" value={filters.city} onChange={set("city")} maxLength={100} placeholder="Ex.: Recife" />
       {facets?.areas?.length > 0 && (

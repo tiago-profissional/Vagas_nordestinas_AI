@@ -45,6 +45,10 @@ export type JobFilters = {
   area: string;
   minSalary: string;
   salary: string;
+  /** "Incluir vagas que não informam" de cada filtro; ligado por padrão. */
+  modeUnknown: boolean;
+  seniorityUnknown: boolean;
+  contractUnknown: boolean;
   sort: string;
   page: number;
 };
@@ -52,8 +56,12 @@ export type JobFilters = {
 export const EMPTY_JOB_FILTERS: JobFilters = {
   search: "", location: "", state: "", city: "", mode: "", seniority: "",
   employmentType: "", period: "", source: "", area: "", minSalary: "", salary: "",
+  modeUnknown: true, seniorityUnknown: true, contractUnknown: true,
   sort: "recent", page: 1,
 };
+
+// Cada opção "incluir" só vale (e só vai para a URL) com o seu filtro escolhido.
+const UNKNOWN_FLAGS = { modeUnknown: "mode", seniorityUnknown: "seniority", contractUnknown: "employmentType" } as const;
 
 type ParamsReader = { get(name: string): string | null };
 
@@ -87,6 +95,9 @@ export function parseJobFilters(params: ParamsReader): JobFilters {
     area: /^[\p{L}\p{N} ._-]{1,50}$/u.test(area) ? area : "",
     minSalary: /^[1-9]\d{0,6}$/.test(minSalary) && Number(minSalary) <= 1_000_000 ? minSalary : "",
     salary: oneOf(params.get("salary"), SALARY_PRESENCE),
+    modeUnknown: params.get("modeUnknown") !== "0",
+    seniorityUnknown: params.get("seniorityUnknown") !== "0",
+    contractUnknown: params.get("contractUnknown") !== "0",
     sort: oneOf(params.get("sort"), SORT_OPTIONS) || "recent",
     page: /^[1-9]\d{0,5}$/.test(page) ? Number(page) : 1,
   };
@@ -97,7 +108,9 @@ export function jobFiltersToQuery(filters: Partial<JobFilters>) {
   const params = new URLSearchParams();
   const all = { ...EMPTY_JOB_FILTERS, ...filters };
   for (const [key, value] of Object.entries(all)) {
-    if (key === "page") {
+    if (key in UNKNOWN_FLAGS) {
+      if (value === false && all[UNKNOWN_FLAGS[key as keyof typeof UNKNOWN_FLAGS]]) params.set(key, "0");
+    } else if (key === "page") {
       if (Number(value) > 1) params.set(key, String(value));
     } else if (key === "sort") {
       if (value !== "recent") params.set(key, String(value));
@@ -131,13 +144,23 @@ const CONTRACT_VALUES: Record<string, string[]> = {
   internship: ["internship", "estágio", "estagio"],
 };
 
-const SENIORITY_PATTERNS: Record<string, string[]> = {
-  estagio: ["%estág%", "%estag%", "%intern%", "%trainee%"],
-  junior: ["%júnior%", "%junior%", "% jr%", "jr%"],
-  pleno: ["%pleno%", "%mid-level%", "%mid level%", "%mid_level%"],
-  senior: ["%sênior%", "%senior%", "% sr%", "sr%"],
-  especialista: ["%especialista%", "%specialist%", "%staff%", "%principal%"],
+// Palavras inteiras: "Internet" não é estágio e "Internação" também não.
+const SENIORITY_WORDS: Record<string, string> = {
+  estagio: "estágio|estagio|estagiário|estagiario|estagiária|estagiaria|intern|internship|trainee",
+  junior: "júnior|junior|jr",
+  pleno: "pleno|plena|mid[-_ ]?level",
+  senior: "sênior|senior|sr",
+  especialista: "especialista|specialist",
 };
+// No título, "principal" e "staff" têm outro sentido fora da tecnologia.
+const SENIORITY_COLUMN_ONLY: Record<string, string> = { especialista: "|staff|principal" };
+
+// Mesma expressão no MariaDB, no MySQL 8 e no JavaScript.
+const wordPattern = (words: string) => `(^|[^a-z0-9])(${words})s?([^a-z0-9]|$)`;
+const ANY_LEVEL_IN_TITLE = wordPattern(Object.values(SENIORITY_WORDS).join("|"));
+
+// O que conta como "a vaga não informa". Nenhum valor é suposto no lugar.
+const UNKNOWN_VALUES = ["", "não informado", "nao informado", "nao_informado", "unknown", "not_specified"];
 
 export type JobColumns = { salary: boolean; category?: boolean };
 
@@ -164,20 +187,29 @@ export function buildJobsQuery(filters: JobFilters, columns: JobColumns): JobsQu
   if (location) add("(city LIKE ? OR state LIKE ?)", likePattern(location), likePattern(location));
   if (filters.state) add("UPPER(TRIM(state)) IN (?, ?)", filters.state, STATE_NAMES[filters.state].toUpperCase());
   if (filters.city.trim()) add("city LIKE ?", likePattern(filters.city.trim()));
-  if (MODE_VALUES[filters.mode]) {
-    const values = MODE_VALUES[filters.mode];
-    add(`LOWER(TRIM(work_mode)) IN (${placeholders(values)})`, ...values);
-  }
-  if (SENIORITY_PATTERNS[filters.seniority]) {
-    const patterns = SENIORITY_PATTERNS[filters.seniority];
-    add(
-      `(${patterns.map(() => "(LOWER(seniority) LIKE ? OR LOWER(title) LIKE ?)").join(" OR ")})`,
-      ...patterns.flatMap((p) => [p, p]),
-    );
+  const addValues = (column: string, accepted: string[], includeUnknown: boolean) => {
+    const values = includeUnknown ? [...accepted, ...UNKNOWN_VALUES] : accepted;
+    add(`LOWER(TRIM(COALESCE(${column}, ''))) IN (${placeholders(values)})`, ...values);
+  };
+
+  if (MODE_VALUES[filters.mode]) addValues("work_mode", MODE_VALUES[filters.mode], filters.modeUnknown);
+  if (SENIORITY_WORDS[filters.seniority]) {
+    const inTitle = SENIORITY_WORDS[filters.seniority];
+    const inColumn = inTitle + (SENIORITY_COLUMN_ONLY[filters.seniority] ?? "");
+    const known = "LOWER(COALESCE(seniority, '')) REGEXP ? OR LOWER(title) REGEXP ?";
+    const knownParams = [wordPattern(inColumn), wordPattern(inTitle)];
+    if (filters.seniorityUnknown) {
+      // Não informa: campo vazio E nenhum nível escrito no título.
+      add(
+        `(${known} OR (LOWER(TRIM(COALESCE(seniority, ''))) IN (${placeholders(UNKNOWN_VALUES)}) AND LOWER(title) NOT REGEXP ?))`,
+        ...knownParams, ...UNKNOWN_VALUES, ANY_LEVEL_IN_TITLE,
+      );
+    } else {
+      add(`(${known})`, ...knownParams);
+    }
   }
   if (CONTRACT_VALUES[filters.employmentType]) {
-    const values = CONTRACT_VALUES[filters.employmentType];
-    add(`LOWER(TRIM(employment_type)) IN (${placeholders(values)})`, ...values);
+    addValues("employment_type", CONTRACT_VALUES[filters.employmentType], filters.contractUnknown);
   }
   if (filters.period) {
     add("COALESCE(published_at, fetched_at) >= (NOW() - INTERVAL ? DAY)", Number(filters.period));
@@ -212,6 +244,10 @@ export type FilterableJob = Record<string, unknown>;
 const norm = (value: unknown) =>
   String(value ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
+const unknown = (value: string) => UNKNOWN_VALUES.map(norm).includes(value);
+const accepts = (value: string, accepted: string[], includeUnknown: boolean) =>
+  accepted.map(norm).includes(value) || (includeUnknown && unknown(value));
+
 /** Mesmos filtros aplicados em memória (fonte alternativa, sem banco). */
 export function filterJobsLocally<T extends FilterableJob>(jobs: T[], filters: JobFilters, now = new Date()): T[] {
   const matches = jobs.filter((job) => {
@@ -226,16 +262,19 @@ export function filterJobsLocally<T extends FilterableJob>(jobs: T[], filters: J
     if (filters.city.trim() && !place.includes(norm(filters.city))) return false;
     if (MODE_VALUES[filters.mode]) {
       const mode = norm(job.work_mode ?? job.workModel ?? job.work_model);
-      if (!MODE_VALUES[filters.mode].map(norm).includes(mode)) return false;
+      if (!accepts(mode, MODE_VALUES[filters.mode], filters.modeUnknown)) return false;
     }
-    if (SENIORITY_PATTERNS[filters.seniority]) {
-      const level = `${norm(job.seniority)} ${title}`;
-      const words = SENIORITY_PATTERNS[filters.seniority].map((p) => norm(p.replace(/%/g, "")));
-      if (!words.some((w) => new RegExp(`(^|[^a-z0-9])${w}`).test(level))) return false;
+    if (SENIORITY_WORDS[filters.seniority]) {
+      const column = norm(job.seniority);
+      const words = SENIORITY_WORDS[filters.seniority];
+      const known = new RegExp(norm(wordPattern(words + (SENIORITY_COLUMN_ONLY[filters.seniority] ?? "")))).test(column)
+        || new RegExp(norm(wordPattern(words))).test(title);
+      const silent = unknown(column) && !new RegExp(norm(ANY_LEVEL_IN_TITLE)).test(title);
+      if (!known && !(filters.seniorityUnknown && silent)) return false;
     }
     if (CONTRACT_VALUES[filters.employmentType]) {
       const type = norm(job.employment_type ?? job.contractType ?? job.type);
-      if (!CONTRACT_VALUES[filters.employmentType].map(norm).includes(type)) return false;
+      if (!accepts(type, CONTRACT_VALUES[filters.employmentType], filters.contractUnknown)) return false;
     }
     if (filters.period) {
       const posted = new Date(String(job.published_at ?? job.posted_at ?? "")).getTime();

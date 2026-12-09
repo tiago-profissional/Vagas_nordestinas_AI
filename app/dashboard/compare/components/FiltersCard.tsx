@@ -44,6 +44,15 @@ function Field({
   );
 }
 
+function IncludeUnknown({ chosen, checked, onChange }: { chosen: boolean; checked: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <label className="cmp-unknown">
+      <input type="checkbox" checked={!chosen || checked} disabled={!chosen} onChange={(e) => onChange(e.target.checked)} />
+      <span>Incluir vagas que não informam</span>
+    </label>
+  );
+}
+
 const toOptions = (labels: Record<string, string>) =>
   Object.entries(labels).filter(([value]) => value !== "nao_informado").map(([value, label]) => (
     <option key={value} value={value}>
@@ -109,6 +118,7 @@ export function FiltersCard({ filters, areas, onChange, onClear }: Props) {
             <option value="">Todas</option>
             {toOptions(WORK_MODE_LABEL)}
           </select>
+          <IncludeUnknown chosen={Boolean(filters.mode)} checked={filters.modeUnknown} onChange={(modeUnknown) => onChange({ modeUnknown })} />
         </Field>
 
         <Field id="f-seniority" label="Nível">
@@ -123,6 +133,7 @@ export function FiltersCard({ filters, areas, onChange, onClear }: Props) {
             <option value="">Todos</option>
             {toOptions(SENIORITY_LABEL)}
           </select>
+          <IncludeUnknown chosen={Boolean(filters.seniority)} checked={filters.seniorityUnknown} onChange={(seniorityUnknown) => onChange({ seniorityUnknown })} />
         </Field>
 
         <Field id="f-contract" label="Tipo de contrato">
@@ -137,6 +148,7 @@ export function FiltersCard({ filters, areas, onChange, onClear }: Props) {
             <option value="">Todos</option>
             {toOptions(CONTRACT_LABEL)}
           </select>
+          <IncludeUnknown chosen={Boolean(filters.contract)} checked={filters.contractUnknown} onChange={(contractUnknown) => onChange({ contractUnknown })} />
         </Field>
 
         <Field id="f-sort" label="Ordenar por">

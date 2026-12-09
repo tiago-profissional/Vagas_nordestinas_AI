@@ -32,6 +32,7 @@ function SearchBar({
   setLocation,
   onlyRemote,
   setOnlyRemote,
+  allModes,
   employmentType,
   setEmploymentType,
   onClearAll,
@@ -157,17 +158,17 @@ function SearchBar({
             }`}
             onClick={handleRemoteOnly}
           >
-            Apenas remoto
+            Remoto
           </button>
 
           <button
             type="button"
             className={`jobs-searchbar__chip ${
-              onlyRemote === false ? "active" : ""
+              allModes ? "active" : ""
             }`}
             onClick={handleAllWorkModes}
           >
-            Remoto e presencial
+            Todas as modalidades
           </button>
 
           <button
@@ -314,18 +315,18 @@ function SearchBar({
                     onChange={handleRemoteOnly}
                   />
 
-                  <span>Apenas remoto</span>
+                  <span>Remoto</span>
                 </label>
 
                 <label className="jobs-filter-modal__option">
                   <input
                     type="radio"
                     name="modal-work-mode"
-                    checked={onlyRemote === false}
+                    checked={allModes}
                     onChange={handleAllWorkModes}
                   />
 
-                  <span>Remoto e presencial</span>
+                  <span>Todas as modalidades</span>
                 </label>
               </div>
 

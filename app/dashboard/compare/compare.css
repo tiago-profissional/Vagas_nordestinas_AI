@@ -106,6 +106,27 @@
   grid-column: span 2;
 }
 
+.cmp-page .cmp-unknown {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.cmp-page .cmp-unknown input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  accent-color: var(--cor-primaria);
+}
+
+.cmp-page .cmp-unknown:has(input:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .cmp-page .cmp-filters__clear {
   grid-column: 1 / -1;
   justify-self: end;
