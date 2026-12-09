@@ -7,6 +7,8 @@ import {
   setConsentApi,
 } from "../../services/jobs/jobsApi.js";
 import "../../styles/admin/dashboardJobs.css";
+import AdzunaBadge from "@/app/components/AdzunaBadge";
+import { isFromAdzuna } from "@/app/lib/adzuna";
 
 /** Card #55: histórico das últimas vagas vistas, com limpar e consentimento. */
 export default function JobHistory() {
@@ -195,7 +197,10 @@ export default function JobHistory() {
                                   {view.title}
                                 </Link>
                               </td>
-                              <td>{view.company}</td>
+                              <td>
+                                {view.company}
+                                {isFromAdzuna(null, view.apply_url) && <div><AdzunaBadge /></div>}
+                              </td>
                               <td>{view.location || "Não informada"}</td>
                               <td>{formatDateTime(view.last_viewed_at)}</td>
                               <td>{view.view_count}</td>

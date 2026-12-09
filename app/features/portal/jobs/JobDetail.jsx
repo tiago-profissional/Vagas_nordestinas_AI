@@ -18,6 +18,8 @@ import SaveJobButton from "./SaveJobButton.jsx";
 import ShareJobButton from "./ShareJobButton.jsx";
 import ReportJobButton from "./ReportJobButton.jsx";
 import useRecordJobView from "./useRecordJobView.js";
+import AdzunaBadge from "@/app/components/AdzunaBadge";
+import { isFromAdzuna } from "@/app/lib/adzuna";
 import "../styles/jobs/JobDetail.css";
 
 // Valores que o scraper grava no banco.
@@ -280,6 +282,7 @@ function JobDetail({
   const employmentType = getEmploymentTypeText(job.employment_type || job.contractType || job.type);
   const company = job.company || job.posted_by || "Empresa não informada";
   const seniority = SENIORITY_LABELS[job.seniority] || job.seniority;
+  const fromAdzuna = isFromAdzuna(job.source, job.url);
 
   return (
     <div className="jd-container">
@@ -291,7 +294,8 @@ function JobDetail({
             <div className="jd-company-info">
               <span className="jd-company-name">{company}</span>
               {seniority && <span className="jd-rating">{seniority}</span>}
-              {job.source && <span className="jd-reviews">Fonte: {job.source}</span>}
+              {job.source && !fromAdzuna && <span className="jd-reviews">Fonte: {job.source}</span>}
+              {fromAdzuna && <AdzunaBadge />}
             </div>
           </div>
         </div>

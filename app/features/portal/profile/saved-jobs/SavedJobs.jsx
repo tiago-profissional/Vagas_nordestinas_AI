@@ -6,6 +6,8 @@ import {
   removeSavedJobApi,
 } from "../../services/jobs/jobsApi.js";
 import "../../styles/admin/dashboardJobs.css";
+import AdzunaBadge from "@/app/components/AdzunaBadge";
+import { isFromAdzuna } from "@/app/lib/adzuna";
 
 /** Card #52: lista de vagas salvas (favoritos) do candidato. */
 export default function SavedJobs() {
@@ -139,7 +141,10 @@ export default function SavedJobs() {
                               {savedJob.title}
                             </Link>
                           </td>
-                          <td>{savedJob.company}</td>
+                          <td>
+                            {savedJob.company}
+                            {isFromAdzuna(null, savedJob.apply_url) && <div><AdzunaBadge /></div>}
+                          </td>
                           <td>{savedJob.location || "Não informada"}</td>
                           <td>{formatDate(savedJob.created_at)}</td>
                           <td>

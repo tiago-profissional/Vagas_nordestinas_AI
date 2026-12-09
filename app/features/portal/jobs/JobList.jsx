@@ -1,5 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "../shared/navigation/router";
+import AdzunaBadge from "@/app/components/AdzunaBadge";
+import { isFromAdzuna } from "@/app/lib/adzuna";
 import "../styles/jobs/Home.css";
 
 // Gera os itens da paginação compacta: números e "..."
@@ -142,33 +144,35 @@ function JobList({
     <>
       <div className="job-list-wrapper">
         {currentJobs.map((job) => (
-          <Link
-            key={job.id}
-            to={`/jobs/${job.id}${linkQuery ? `?${linkQuery}` : ""}`}
-            className={`job ${
-              String(selectedJobId) === String(job.id) ? "selected" : ""
-            }`}
-            onClick={() => onSelect(job)}
-            aria-label={`Ver detalhes da vaga ${job.title} na empresa ${job.company}`}
-          >
-            <div className="job-top">
-              <span className="job-source">{job.company}</span>
-            </div>
+          <div key={job.id} className="job-item">
+            <Link
+              to={`/jobs/${job.id}${linkQuery ? `?${linkQuery}` : ""}`}
+              className={`job ${
+                String(selectedJobId) === String(job.id) ? "selected" : ""
+              }`}
+              onClick={() => onSelect(job)}
+              aria-label={`Ver detalhes da vaga ${job.title} na empresa ${job.company}`}
+            >
+              <div className="job-top">
+                <span className="job-source">{job.company}</span>
+              </div>
 
-            <h3 className="job-title">{job.title}</h3>
+              <h3 className="job-title">{job.title}</h3>
 
-            <p className="job-location">
-              {job.location ||
-                `${job.city || ""}${job.state ? `, ${job.state}` : ""}`}
-            </p>
+              <p className="job-location">
+                {job.location ||
+                  `${job.city || ""}${job.state ? `, ${job.state}` : ""}`}
+              </p>
 
-            <p className="job-salary">{getSalary(job)}</p>
+              <p className="job-salary">{getSalary(job)}</p>
 
-            <div className="job-tags">
-              <span className="tag">{getWorkMode(job)}</span>
-              <span className="tag fulltime">{getEmploymentType(job)}</span>
-            </div>
-          </Link>
+              <div className="job-tags">
+                <span className="tag">{getWorkMode(job)}</span>
+                <span className="tag fulltime">{getEmploymentType(job)}</span>
+              </div>
+            </Link>
+            {isFromAdzuna(job.source, job.url) && <AdzunaBadge />}
+          </div>
         ))}
       </div>
 
