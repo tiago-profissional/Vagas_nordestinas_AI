@@ -124,6 +124,14 @@ check("edição aparece na busca", (await get("search=ZR+Dev+Node+Editada")).dat
 await call(owner.cookie, "DELETE", `/api/my-jobs/employer-${a}`);
 check("vaga excluída some da busca", !ids(await get("search=ZR")).includes(`recruiter-${a}`));
 
+// Sem nenhuma vaga ativa de recrutador, a busca é a de antes (só coletadas, sem a fonte Recrutador).
+sql("UPDATE employer_jobs SET status='Pausada' WHERE title LIKE 'ZR%' OR company LIKE 'ZR%'");
+if (sql("SELECT COUNT(*) FROM employer_jobs WHERE status='Ativa'") === "0") {
+  r = await get("search=ZR");
+  check("sem vaga ativa de recrutador: só a coletada, sem a fonte Recrutador", ids(r).join() === `mysql-${mysqlId}` && !r.data.facets.sources.includes("Recrutador"), ids(r).join());
+  check("sem vaga ativa: detalhe da coletada continua", (await get(`id=mysql-${mysqlId}`)).data.jobs[0]?.id === `mysql-${mysqlId}`);
+  check("sem vaga ativa: comparar continua", (await call(candidate.cookie, "GET", "/api/compare?q=ZR")).data.jobs.every(({ job }) => job.id.startsWith("mysql-")));
+}
 sql("DELETE FROM jobs WHERE source='TesteRec'");
 sql("DELETE FROM employer_jobs WHERE title LIKE 'ZR%' OR company LIKE 'ZR%'");
 void evil; void b;

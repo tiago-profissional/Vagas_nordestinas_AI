@@ -78,13 +78,13 @@ const RECRUITER_SELECT = `SELECT id, 'recruiter' AS origin, '${RECRUITER_SOURCE}
                                  salary_min, salary_max
                           FROM employer_jobs WHERE status = 'Ativa'`;
 
-function getJobCardSelect({ salary, category, recruiter }: JobFacets, from: string) {
+function getJobCardSelect({ salary, category }: JobFacets, recruiter: boolean, from: string) {
   return `SELECT id, ${originSelect(recruiter)}, title, company, work_mode, seniority, employment_type, city, state,
                  source, published_at, fetched_at${salary ? ", salary_min, salary_max" : ""}${category ? ", category" : ""}
           FROM ${from}`;
 }
 
-type JobFacets = { salary: boolean; category: boolean; recruiter: boolean; sources: string[]; areas: string[] };
+type JobFacets = { salary: boolean; category: boolean; sources: string[]; areas: string[] };
 const FACETS_TTL_MS = 5 * 60 * 1000;
 let facetsCache: { at: number; value: JobFacets } | null = null;
 
@@ -102,13 +102,10 @@ async function getFacets(pool: Pool): Promise<JobFacets> {
   const [sources] = await pool.query<(RowDataPacket & { source: string })[]>(
     "SELECT DISTINCT source FROM jobs WHERE source IS NOT NULL AND TRIM(source) <> '' ORDER BY source LIMIT 30",
   );
-  const setup = await getPublicSetup(pool);
-  const withRecruiters = await hasActiveRecruiterJobs(pool, setup);
   const value = {
     salary: names.has("salary_min") && names.has("salary_max"),
     category,
-    recruiter: setup.recruiter,
-    sources: [...sources.map((row) => String(row.source)), ...(withRecruiters ? [RECRUITER_SOURCE] : [])],
+    sources: sources.map((row) => String(row.source)),
     areas,
   };
   facetsCache = { at: Date.now(), value };
@@ -132,8 +129,8 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: "ID da vaga inválido." }, { status: 400 });
       }
 
-      const { category, recruiter } = await getFacets(pool);
-      if (ref.origin === "recruiter" && !recruiter) {
+      const { category } = await getFacets(pool);
+      if (ref.origin === "recruiter" && !(await getPublicSetup(pool)).recruiter) {
         rows = [];
       } else if (ref.origin === "recruiter") {
         [rows] = await pool.query<ScraperJobRow[]>(`${RECRUITER_SELECT} AND id = ? LIMIT 1`, [ref.id]);
@@ -149,10 +146,15 @@ export async function GET(request: Request) {
     // Valores inválidos na URL são ignorados (card #76).
     const filters = parseJobFilters(searchParams);
     const offset = (filters.page - 1) * JOBS_PAGE_SIZE;
-    const facets = await getFacets(pool);
-    const query = buildJobsQuery(filters, { ...facets, origin: facets.recruiter });
-    // Com recrutadores, a lista é a união das duas tabelas; a descrição só entra se a ordenação a lê.
-    const from = jobsFrom(await getPublicSetup(pool), {
+    const cached = await getFacets(pool);
+    // Só junta as duas tabelas quando há vaga de recrutador ativa (checagem barata, sem cache):
+    // sem elas, a busca é a mesma de antes e igualmente rápida.
+    const setup = await getPublicSetup(pool);
+    const recruiter = await hasActiveRecruiterJobs(pool, setup);
+    const facets = { ...cached, sources: recruiter ? [...cached.sources, RECRUITER_SOURCE].sort() : cached.sources };
+    const query = buildJobsQuery(filters, { ...facets, origin: recruiter });
+    // A descrição só entra na união se a ordenação a lê.
+    const from = jobsFrom({ ...setup, recruiter }, {
       salary: facets.salary,
       category: facets.category,
       description: query.needsDescription,
@@ -163,7 +165,7 @@ export async function GET(request: Request) {
     );
     const totalCount = Number(countRows[0]?.totalCount || 0);
     [rows] = await pool.query<ScraperJobRow[]>(
-      `${getJobCardSelect(facets, from)} ${query.where}
+      `${getJobCardSelect(facets, recruiter, from)} ${query.where}
        ORDER BY ${query.orderBy}
        LIMIT ${JOBS_PAGE_SIZE} OFFSET ?`,
       [...query.params, ...query.orderParams, offset],
