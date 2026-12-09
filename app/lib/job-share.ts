@@ -3,6 +3,7 @@ import type { RowDataPacket } from "mysql2/promise";
 
 import { fetchJob } from "./githubJobs";
 import { getJobsPool } from "./jobs-db";
+import { findPublicJob } from "./public-jobs";
 
 /**
  * Card #53: link canônico e metadados (Open Graph / Twitter) da vaga, para o
@@ -113,6 +114,19 @@ async function findDatabaseJob(numericId: string): Promise<PublicJobSummary | nu
   };
 }
 
+async function findRecruiterJob(numericId: string): Promise<PublicJobSummary | null> {
+  const pool = getJobsPool();
+  if (!pool) return null;
+  const row = await findPublicJob(pool, `recruiter-${numericId}`, 4000);
+  if (!row) return null;
+  return {
+    title: row.title?.trim() || "Vaga",
+    company: row.company?.trim() || "",
+    location: [row.city, row.state].filter(Boolean).join(", ") || row.work_mode?.trim() || "",
+    summary: toPlainSummary(row.description),
+  };
+}
+
 async function findGithubJob(numericId: string): Promise<PublicJobSummary | null> {
   if (!/^\d{1,10}$/.test(numericId)) return null;
   const job = await fetchJob(Number(numericId));
@@ -125,10 +139,11 @@ async function findGithubJob(numericId: string): Promise<PublicJobSummary | null
   };
 }
 
-/** Busca o resumo público de uma vaga pelo id do portal (mysql-12, github-5...). */
+/** Busca o resumo público de uma vaga pelo id do portal (mysql-12, recruiter-3, github-5...). */
 export async function findPublicJobSummary(jobId: string) {
   if (jobId.length > 64) return null;
   if (jobId.startsWith("mysql-")) return findDatabaseJob(jobId.slice(6));
+  if (jobId.startsWith("recruiter-")) return findRecruiterJob(jobId.slice(10));
   if (jobId.startsWith("github-")) return findGithubJob(jobId.slice(7));
   // employer-*: hoje só o dono vê a vaga, então não há o que expor no link.
   return null;

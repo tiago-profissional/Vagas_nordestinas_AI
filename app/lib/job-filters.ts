@@ -162,7 +162,8 @@ const ANY_LEVEL_IN_TITLE = wordPattern(Object.values(SENIORITY_WORDS).join("|"))
 // O que conta como "a vaga não informa". Nenhum valor é suposto no lugar.
 const UNKNOWN_VALUES = ["", "não informado", "nao informado", "nao_informado", "unknown", "not_specified"];
 
-export type JobColumns = { salary: boolean; category?: boolean };
+/** `origin`: a lista junta vagas coletadas e de recrutadores (ids repetem entre as duas tabelas). */
+export type JobColumns = { salary: boolean; category?: boolean; origin?: boolean };
 
 export type JobsQuery = {
   where: string;
@@ -176,6 +177,8 @@ export type JobsQuery = {
   /** Quantos dos filtros escolhidos a vaga confirma (0 se nenhum aceita "não informa"). */
   confirmed: string;
   confirmedParams: (string | number)[];
+  /** A ordenação lê a descrição: a lista precisa trazer essa coluna. */
+  needsDescription: boolean;
 };
 
 const placeholders = (list: unknown[]) => list.map(() => "?").join(", ");
@@ -236,7 +239,7 @@ export function buildJobsQuery(filters: JobFilters, columns: JobColumns): JobsQu
     if (filters.salary === "without") add("COALESCE(salary_max, salary_min, 0) = 0");
   }
 
-  const recent = "COALESCE(published_at, fetched_at) DESC, id DESC";
+  const recent = `COALESCE(published_at, fetched_at) DESC, id DESC${columns.origin ? ", origin DESC" : ""}`;
   let sortBy = recent;
   const sortParams: (string | number)[] = [];
   const terms = [search].filter(Boolean);
@@ -260,6 +263,7 @@ export function buildJobsQuery(filters: JobFilters, columns: JobColumns): JobsQu
     sortParams,
     confirmed,
     confirmedParams,
+    needsDescription: sortParams.length > 0,
   };
 }
 

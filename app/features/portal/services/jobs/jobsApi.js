@@ -140,6 +140,7 @@ async function applicationsRequest(path = "", options = {}) {
 function getApplicationSource(job) {
   const id = String(job?.id ?? "");
   if (id.startsWith("employer-")) return "employer";
+  if (id.startsWith("recruiter-")) return "recruiter";
   if (id.startsWith("github-") || job?.source === "GitHub") return "github";
   if (id.startsWith("scraper-") || job?.source === "Job scraper") return "scraper";
   if (id.startsWith("mysql-")) return "mysql";
@@ -262,6 +263,9 @@ export async function getJobById(id, options = {}) {
   }
   if (jobId.startsWith("mysql-")) {
     return fetchDatabaseJobById(jobId.slice("mysql-".length), options);
+  }
+  if (jobId.startsWith("recruiter-")) {
+    return fetchDatabaseJobById(jobId, options);
   }
   if (jobId.startsWith("scraper-")) {
     const job = await fetchScraperJobById(

@@ -106,6 +106,7 @@ export async function readApplicationInput(request: Request): Promise<Applicatio
 
   const allowedSources = new Set([
     "employer",
+    "recruiter",
     "github",
     "mysql",
     "scraper",

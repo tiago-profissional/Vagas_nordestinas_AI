@@ -10,7 +10,7 @@ type Job = { id: string; title: string; company: string };
 export const jobFromUrl = () => {
   if (typeof window === "undefined") return "";
   const id = new URLSearchParams(window.location.search).get("job") ?? "";
-  return /^mysql-[1-9]\d{0,9}$/.test(id) ? id : "";
+  return /^(mysql|recruiter)-[1-9]\d{0,9}$/.test(id) ? id : "";
 };
 
 export default function JobPicker({ selected, onSelect }: { selected: { id: string; label: string } | null; onSelect: (job: { id: string; label: string } | null) => void }) {
