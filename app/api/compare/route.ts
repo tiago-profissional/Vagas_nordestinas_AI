@@ -13,11 +13,11 @@ export async function GET(request: Request) {
     const limited = resumeLimit(user.id, "match", 120, 10 * 60 * 1000);
     if (limited) return limited;
     const profile = await getConfirmedProfile(user.id);
-    if (!profile) return NextResponse.json({ resume: null, jobs: [] }, { headers: noStore });
+    if (!profile) return NextResponse.json({ resume: null, jobs: [], areas: [] }, { headers: noStore });
     return NextResponse.json(
       {
         resume: { skills: profile.skills, experience: profile.totalExperience, location: profile.location },
-        jobs: await rankJobs(profile, new URL(request.url).searchParams),
+        ...(await rankJobs(profile, new URL(request.url).searchParams)),
       },
       { headers: noStore },
     );

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 
+import { getJobAreas } from "../../../lib/job-areas";
 import { getJobsPool as getPool } from "../../../lib/jobs-db";
 import { buildJobsQuery, parseJobFilters } from "@/app/lib/job-filters";
 
@@ -76,15 +77,10 @@ async function getFacets(pool: Pool): Promise<JobFacets> {
   const [columns] = await pool.query<(RowDataPacket & { name: string })[]>(
     `SELECT column_name AS name FROM information_schema.columns
      WHERE table_schema = DATABASE() AND table_name = 'jobs'
-       AND column_name IN ('salary_min', 'salary_max', 'category')`,
+       AND column_name IN ('salary_min', 'salary_max')`,
   );
   const names = new Set(columns.map((row) => String(row.name).toLowerCase()));
-  const category = names.has("category");
-  const [areas] = category
-    ? await pool.query<(RowDataPacket & { category: string })[]>(
-      "SELECT DISTINCT category FROM jobs WHERE category IS NOT NULL AND TRIM(category) <> '' ORDER BY category LIMIT 50",
-    )
-    : [[]];
+  const { category, areas } = await getJobAreas(pool);
   const [sources] = await pool.query<(RowDataPacket & { source: string })[]>(
     "SELECT DISTINCT source FROM jobs WHERE source IS NOT NULL AND TRIM(source) <> '' ORDER BY source LIMIT 30",
   );
@@ -92,7 +88,7 @@ async function getFacets(pool: Pool): Promise<JobFacets> {
     salary: names.has("salary_min") && names.has("salary_max"),
     category,
     sources: sources.map((row) => String(row.source)),
-    areas: areas.map((row) => String(row.category)),
+    areas,
   };
   facetsCache = { at: Date.now(), value };
   return value;
