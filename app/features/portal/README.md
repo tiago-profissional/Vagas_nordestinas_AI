@@ -47,7 +47,23 @@ muda o status). O status é Ativa, Pausada ou Arquivada, e só Ativa aparece par
 público. O botão Excluir arquiva; quem salvou a vaga ou se candidatou continua a
 vê-la no histórico, marcada como "Vaga encerrada", e cada mudança fica em
 `employer_job_status_events` (migration `2026-12-10-employer-job-status-log.sql`).
-Excluir a conta continua apagando as vagas de verdade. Antes de usar em outro ambiente, aplique
+Excluir a conta continua apagando as vagas de verdade.
+
+Empresa e membros (migration `2026-12-11-companies.sql`): a tela `/portal/empresa`
+usa as rotas `/api/company`, `/api/company/status`, `/api/company/members`,
+`/api/company/members/[userId]`, `/api/company/leave`, `/api/company/transfer` e
+`/api/company/jobs/attach`. Cada pessoa participa de uma só empresa, com papel de dono
+ou recrutador; só quem tem perfil de recrutador ou admin cria uma. O dono adiciona um
+recrutador já cadastrado pelo e-mail (sem convite e sem aprovação). Vaga com
+`company_id` é gerenciada só pelos membros daquela empresa (o `user_id` dela dá
+acesso apenas a vaga avulsa, sem `company_id`); vaga nova de membro entra na empresa
+sozinha. Quem sai ou é removido perde o acesso na hora e, na mesma transação, o
+responsável pelas vagas passa ao dono. Empresa Inativa tira todas as vagas dela da
+busca, do detalhe, do link e das recomendações (condição única `publicRecruiterCondition`
+em `app/lib/company-rules.ts`), sem mudar o status de cada vaga. Ao excluir a conta: o
+membro sai e as vagas dele ficam com o dono; o dono, havendo outros membros, passa o
+posto ao mais antigo; o dono sozinho apaga a empresa e as vagas de verdade. O domínio é
+informado pelo dono, não é verificado e não é único. Antes de usar em outro ambiente, aplique
 `database/migrations/2026-12-01-create-employer-jobs.sql`; a tabela
 `employer_jobs` mantém as vagas de recrutadores separadas das tabelas `jobs` e
 `github_jobs` usadas pelas listagens. O comparador continua usando o serviço
