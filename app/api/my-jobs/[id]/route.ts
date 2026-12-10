@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { getAuthPool } from "../../../lib/auth";
 import {
   ManagedJobRow,
+  changeManagedJobStatus,
   myJobsErrorResponse,
   parseManagedJobId,
   readManagedJobInput,
@@ -87,20 +88,21 @@ export async function PUT(request: Request, context: RouteContext) {
   }
 }
 
+/**
+ * "Excluir" arquiva a vaga: ela some da busca, mas quem a salvou ou se candidatou
+ * continua vendo no histórico (como "Vaga encerrada"). Quem exclui a conta continua
+ * apagando tudo de verdade (as vagas saem pela chave estrangeira).
+ */
 export async function DELETE(request: Request, context: RouteContext) {
   try {
     const user = await requireJobManager(request);
     const { id: rawId } = await context.params;
     const id = parseManagedJobId(rawId);
-    const [result] = await getAuthPool().execute<ResultSetHeader>(
-      "DELETE FROM employer_jobs WHERE id = ? AND user_id = ?",
-      [id, user.id],
-    );
-    if (result.affectedRows !== 1) {
-      throw new MyJobsError("Vaga não encontrada.", 404);
-    }
+    const { job } = await changeManagedJobStatus(user, id, "archive", {
+      tolerateNoop: true,
+    });
     return NextResponse.json(
-      { success: true, message: "Vaga excluída com sucesso." },
+      { success: true, message: "Vaga arquivada com sucesso.", job: toManagedJob(job) },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {

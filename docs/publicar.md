@@ -50,6 +50,7 @@ um de cada vez, nesta ordem:
 | 7 | `2026-12-05-fase1-complemento-58.sql` | login social (#58) |
 | 8 | `2026-12-05-fase2-lote-71.sql` | conversa dos chamados |
 | 9 | `2026-12-05-fase2-lote-78-59-79-80-81.sql` | currículos salvos e registro de exclusão |
+| 10 | `2026-12-10-employer-job-status-log.sql` | registro das mudanças de status (pausar e arquivar) das vagas de recrutador |
 
 Todos podem rodar duas vezes: testado em MariaDB 10.4 local, com o banco idêntico depois da segunda vez.
 Por isso, na dúvida sobre o que já foi aplicado, rode todos. Os de número 1, 2 e 3 provavelmente

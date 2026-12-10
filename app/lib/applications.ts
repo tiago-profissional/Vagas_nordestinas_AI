@@ -161,7 +161,7 @@ export async function findApplication(id: number, userId: number) {
   return rows[0] || null;
 }
 
-export function toPublicApplication(row: ApplicationRow) {
+export function toPublicApplication(row: ApplicationRow, jobClosed = false) {
   return {
     id: row.id,
     job_id: row.job_id,
@@ -172,6 +172,7 @@ export function toPublicApplication(row: ApplicationRow) {
     apply_url: row.apply_url,
     status: row.status,
     personal_note: row.personal_note ?? "",
+    job_closed: jobClosed,
     created_at: row.created_at,
     updated_at: row.updated_at,
   };

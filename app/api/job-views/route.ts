@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { findClosedJobKeys, jobRefKey } from "../../lib/closed-jobs";
 import { hasConsent } from "../../lib/consents";
 import {
   clearJobViews,
@@ -23,8 +24,13 @@ export async function GET(request: Request) {
     const user = await requireHistoryUser(request);
     const enabled = await hasConsent(user.id, "history");
     const rows = await listJobViews(user.id);
+    const closed = await findClosedJobKeys(rows);
     return NextResponse.json(
-      { success: true, history_enabled: enabled, views: rows.map(toPublicJobView) },
+      {
+        success: true,
+        history_enabled: enabled,
+        views: rows.map((row) => toPublicJobView(row, closed.has(jobRefKey(row)))),
+      },
       { headers: NO_STORE },
     );
   } catch (error) {

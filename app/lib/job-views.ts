@@ -59,7 +59,7 @@ export async function readJobViewInput(request: Request): Promise<ApplicationInp
   }
 }
 
-export function toPublicJobView(row: JobViewRow) {
+export function toPublicJobView(row: JobViewRow, jobClosed = false) {
   return {
     id: row.id,
     job_id: row.job_id,
@@ -68,6 +68,7 @@ export function toPublicJobView(row: JobViewRow) {
     company: row.company,
     location: row.location,
     apply_url: row.apply_url,
+    job_closed: jobClosed,
     view_count: row.view_count,
     first_viewed_at: row.first_viewed_at,
     last_viewed_at: row.last_viewed_at,

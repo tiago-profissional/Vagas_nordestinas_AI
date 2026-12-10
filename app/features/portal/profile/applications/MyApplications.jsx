@@ -8,6 +8,7 @@ import {
   nextApplicationStatuses,
 } from "@/app/lib/application-status";
 import { Link } from "../../shared/navigation/router";
+import ClosedJobBadge from "../../jobs/ClosedJobBadge";
 import {
   deleteApplicationApi,
   fetchApplicationDetailApi,
@@ -256,12 +257,18 @@ export default function MinhasCandidaturas() {
                           <div className="vn-app-card__head">
                             <div>
                               <h2>
-                                {application.apply_url ? (
+                                {application.apply_url && !application.job_closed ? (
                                   <a href={application.apply_url} target="_blank" rel="noopener noreferrer">
                                     {application.title}
                                   </a>
                                 ) : (
                                   application.title
+                                )}
+                                {application.job_closed && (
+                                  <>
+                                    {" "}
+                                    <ClosedJobBadge />
+                                  </>
                                 )}
                               </h2>
                               <p>

@@ -7,6 +7,7 @@ import {
 } from "../../services/jobs/jobsApi.js";
 import "../../styles/admin/dashboardJobs.css";
 import AdzunaBadge from "@/app/components/AdzunaBadge";
+import ClosedJobBadge from "../../jobs/ClosedJobBadge";
 import { isFromAdzuna } from "@/app/lib/adzuna";
 
 /** Card #52: lista de vagas salvas (favoritos) do candidato. */
@@ -137,9 +138,15 @@ export default function SavedJobs() {
                       {savedJobs.map((savedJob) => (
                         <tr key={savedJob.id}>
                           <td>
-                            <Link to={`/jobs/${encodeURIComponent(savedJob.job_id)}`}>
-                              {savedJob.title}
-                            </Link>
+                            {savedJob.job_closed ? (
+                              <>
+                                {savedJob.title} <ClosedJobBadge />
+                              </>
+                            ) : (
+                              <Link to={`/jobs/${encodeURIComponent(savedJob.job_id)}`}>
+                                {savedJob.title}
+                              </Link>
+                            )}
                           </td>
                           <td>
                             {savedJob.company}
@@ -149,7 +156,7 @@ export default function SavedJobs() {
                           <td>{formatDate(savedJob.created_at)}</td>
                           <td>
                             <div className="vn-applications__actions">
-                              {savedJob.apply_url && (
+                              {savedJob.apply_url && !savedJob.job_closed && (
                                 <a
                                   className="vn-applications__action vn-applications__action--confirm"
                                   href={savedJob.apply_url}

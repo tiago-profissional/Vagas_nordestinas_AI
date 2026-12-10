@@ -19,6 +19,7 @@ import {
   toPublicApplication,
 } from "../../../lib/applications";
 import { getAuthPool } from "../../../lib/auth";
+import { isJobClosed } from "../../../lib/closed-jobs";
 import { consumeRateLimit, tooManyRequestsResponse } from "../../../lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -38,8 +39,9 @@ export async function GET(request: Request, context: RouteContext) {
     const application = await findApplication(id, user.id);
     if (!application) throw new ApplicationsError("Candidatura não encontrada.", 404);
     const events = await listApplicationEvents(id, user.id);
+    const closed = await isJobClosed(application);
     return NextResponse.json(
-      { success: true, application: toPublicApplication(application), events },
+      { success: true, application: toPublicApplication(application, closed), events },
       { headers: NO_STORE },
     );
   } catch (error) {
@@ -140,7 +142,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     return NextResponse.json(
       {
         success: true,
-        application: toPublicApplication(application),
+        application: toPublicApplication(application, await isJobClosed(application)),
         events: await listApplicationEvents(id, user.id),
       },
       { headers: NO_STORE },

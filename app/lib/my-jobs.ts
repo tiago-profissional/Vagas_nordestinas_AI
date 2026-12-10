@@ -1,10 +1,16 @@
-import type { RowDataPacket } from "mysql2/promise";
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { NextResponse } from "next/server";
 
 import {
   AuthConfigurationError,
+  getAuthPool,
   getSessionUser,
 } from "./auth";
+import {
+  JOB_STATUS,
+  nextJobStatus,
+  type JobStatusAction,
+} from "./job-status";
 
 export type ManagedJobRow = RowDataPacket & {
   id: number;
@@ -246,6 +252,88 @@ export function toManagedJob(row: ManagedJobRow) {
     source: "Vagas Nordestinas",
     externalSource: true,
   };
+}
+
+const MANAGED_JOB_COLUMNS = `id, title, company, city, state, work_mode, employment_type,
+  salary_min, salary_max, description, url, status, created_at, updated_at`;
+
+const ACTION_VERBS: Record<JobStatusAction, string> = {
+  pause: "pausar",
+  reactivate: "reativar",
+  archive: "arquivar",
+  restore: "restaurar",
+};
+
+/**
+ * Pausa, reativa, arquiva ou restaura uma vaga e registra a mudança em
+ * `employer_job_status_events`, tudo na mesma transação: sem registro, não muda.
+ *
+ * Só o dono da vaga ou um admin mexe no status. Para qualquer outra pessoa a vaga
+ * "não existe" (404), igual ao resto de /api/my-jobs. `tolerateNoop` deixa
+ * "arquivar" numa vaga já arquivada passar sem erro (o Excluir do painel).
+ */
+export async function changeManagedJobStatus(
+  user: { id: number; role?: string | null },
+  jobId: number,
+  action: JobStatusAction,
+  options: { tolerateNoop?: boolean } = {},
+) {
+  const connection = await getAuthPool().getConnection();
+  try {
+    await connection.beginTransaction();
+    const [found] = await connection.execute<
+      (RowDataPacket & { id: number; user_id: number; status: string })[]
+    >(
+      "SELECT id, user_id, status FROM employer_jobs WHERE id = ? LIMIT 1 FOR UPDATE",
+      [jobId],
+    );
+    const current = found[0];
+    if (!current || (current.user_id !== user.id && user.role !== "admin")) {
+      throw new MyJobsError("Vaga não encontrada.", 404);
+    }
+
+    const next = nextJobStatus(current.status, action);
+    let changed = false;
+    if (!next) {
+      const alreadyThere = action === "archive" && current.status === JOB_STATUS.archived;
+      if (!(options.tolerateNoop && alreadyThere)) {
+        throw new MyJobsError(
+          `Não é possível ${ACTION_VERBS[action]} uma vaga ${current.status}.`,
+          409,
+        );
+      }
+    } else {
+      await connection.execute<ResultSetHeader>(
+        "UPDATE employer_jobs SET status = ? WHERE id = ?",
+        [next, jobId],
+      );
+      await connection.execute(
+        `INSERT INTO employer_job_status_events
+           (job_id, actor_user_id, actor_role, action, from_status, to_status)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [jobId, user.id, String(user.role || ""), action, current.status, next],
+      );
+      changed = true;
+    }
+
+    const [rows] = await connection.execute<ManagedJobRow[]>(
+      `SELECT ${MANAGED_JOB_COLUMNS} FROM employer_jobs WHERE id = ? LIMIT 1`,
+      [jobId],
+    );
+    await connection.commit();
+    return { job: rows[0], changed };
+  } catch (error) {
+    await connection.rollback().catch(() => undefined);
+    if (safeErrorCode(error) === "ER_NO_SUCH_TABLE") {
+      throw new MyJobsError(
+        "O registro de mudanças de status ainda não está configurado. Tente novamente mais tarde.",
+        503,
+      );
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
 }
 
 function safeErrorCode(error: unknown) {

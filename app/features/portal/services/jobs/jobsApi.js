@@ -300,10 +300,21 @@ export async function updateJobApi(id, jobData) {
   return result.job;
 }
 
+/** "Excluir" arquiva a vaga (ela some da busca; salvos e candidaturas ficam no histórico). */
 export async function deleteJobApi(id) {
   return myJobsRequest(`/${encodeURIComponent(String(id))}`, {
     method: "DELETE",
   });
+}
+
+/** Pausa, reativa, arquiva ou restaura. action: pause | reactivate | archive | restore. */
+export async function changeJobStatusApi(id, action) {
+  const result = await myJobsRequest(
+    `/${encodeURIComponent(String(id))}/status`,
+    { method: "POST", body: { action } },
+  );
+  if (!result?.job) throw new Error("A API não retornou a vaga atualizada.");
+  return result.job;
 }
 
 export async function getJobs() { return fetchJobs(); }
