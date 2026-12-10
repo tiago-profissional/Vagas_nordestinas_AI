@@ -91,5 +91,93 @@ for (const [name, id] of [["expirada", expired], ["sem URL", noUrl], ["sem fetch
 r = await call(A.cookie, "POST", `/api/resumes/${resumeId}/compare/mysql-${live}`, {});
 check("comparar currículo: vaga ativa -> 200", r.status === 200, r.status);
 
+// ---- Com vaga de RECRUTADOR ativa, a lista junta as duas tabelas. A regra de cada uma continua valendo:
+// coletada = link http/https + vista em 45 dias; recrutador = só o status "Ativa" (sem prazo, sem link).
+sql("DELETE FROM employer_jobs WHERE company LIKE 'Zativa%'");
+const owner = await signup("ativas-recrutador");
+sql(`UPDATE users SET role='recruiter' WHERE id=${Number(owner.id)}`);
+const recruiter = async (title, status = "Ativa", createdDaysAgo = 0) => {
+  const created = await call(owner.cookie, "POST", "/api/my-jobs", {
+    title, company: "Zativa Recrutadora", city: "Natal", state: "RN", work_mode: "remote", employment_type: "full_time",
+    description: "Precisamos de React, Python e SQL.", url: "",
+  });
+  if (created.status !== 201) throw new Error(`criar vaga de recrutador falhou: HTTP ${created.status}`);
+  const id = Number(String(created.data.job.id).replace("employer-", ""));
+  sql(`UPDATE employer_jobs SET status='${status}', created_at=DATE_SUB(NOW(), INTERVAL ${createdDaysAgo} DAY) WHERE id=${id}`);
+  return id;
+};
+const recNew = await recruiter("Zativa Recrutador novo");
+const recOld = await recruiter("Zativa Recrutador de 100 dias sem link", "Ativa", 100);
+const recPaused = await recruiter("Zativa Recrutador pausado", "Pausada");
+const rec = (...list) => list.map((id) => `recruiter-${id}`);
+
+r = await get("search=Zativa");
+const both = [...visible, ...rec(recNew, recOld)].sort();
+check("união: lista = coletadas ativas + recrutadores ativos", r.status === 200 && JSON.stringify(ids(r)) === JSON.stringify(both), ids(r).join(","));
+check("união: contagem confere", r.data.totalCount === both.length, r.data.totalCount);
+check("união: recrutador de 100 dias e sem link aparece (sem prazo e sem link)", ids(r).includes(`recruiter-${recOld}`));
+check("união: recrutador pausado não aparece", !ids(r).includes(`recruiter-${recPaused}`));
+for (const [name, query] of [["estado", "state=PE"], ["modalidade", "mode=remote"], ["relevância", "sort=relevance"], ["salário", "sort=salary"]]) {
+  r = await get(`search=Zativa&${query}`);
+  const shown = ids(r);
+  check(`união + filtro de ${name}: coletada expirada, sem URL ou sem fetched_at continua fora`, r.status === 200 && ![expired, justOutside, noUrl, emptyUrl, ftp, js, noFetch].some((id) => shown.includes(`mysql-${id}`)), shown.join(","));
+}
+
+// Detalhe
+for (const [name, id] of [["expirada", expired], ["45 dias e 1 hora", justOutside], ["sem URL", noUrl], ["sem fetched_at", noFetch]]) {
+  r = await get(`id=${id}`);
+  check(`união + detalhe: coletada ${name} não abre`, r.status === 200 && r.data.jobs.length === 0, JSON.stringify(r.data).slice(0, 80));
+  r = await get(`id=mysql-${id}`);
+  check(`união + detalhe (mysql-N): coletada ${name} não abre`, r.status === 200 && r.data.jobs.length === 0);
+}
+r = await get(`id=mysql-${live}`);
+check("união + detalhe: coletada ativa abre", r.data.jobs.length === 1 && r.data.jobs[0].id === `mysql-${live}`);
+for (const [name, id] of [["nova", recNew], ["de 100 dias sem link", recOld]]) {
+  r = await get(`id=recruiter-${id}`);
+  check(`detalhe: recrutador ${name} abre`, r.status === 200 && r.data.jobs.length === 1 && r.data.jobs[0].id === `recruiter-${id}` && !r.data.jobs[0].apply_url, JSON.stringify(r.data).slice(0, 100));
+}
+r = await get(`id=recruiter-${recPaused}`);
+check("detalhe: recrutador pausado não abre", r.status === 200 && r.data.jobs.length === 0);
+
+// Link compartilhado
+const pageOf = (id) => call(null, "GET", `/portal/jobs/${id}`, undefined, { Accept: "text/html", "User-Agent": "facebookexternalhit/1.1" });
+for (const [name, id] of [["expirada", expired], ["sem URL", noUrl], ["sem fetched_at", noFetch]]) {
+  r = await pageOf(`mysql-${id}`);
+  check(`união + link compartilhado: coletada ${name} cai nos dados do portal`, r.status === 200 && meta(r.text, "og:title") === "Vagas Nordestinas", meta(r.text, "og:title"));
+}
+r = await pageOf(`mysql-${live}`);
+check("união + link compartilhado: coletada ativa mostra o título", meta(r.text, "og:title").startsWith("Zativa recente"), meta(r.text, "og:title"));
+for (const [name, id] of [["nova", recNew], ["de 100 dias sem link", recOld]]) {
+  r = await pageOf(`recruiter-${id}`);
+  check(`link compartilhado: recrutador ${name} mostra o título`, r.status === 200 && meta(r.text, "og:title").startsWith("Zativa Recrutador"), meta(r.text, "og:title"));
+}
+r = await pageOf(`recruiter-${recPaused}`);
+check("link compartilhado: recrutador pausado cai nos dados do portal", meta(r.text, "og:title") === "Vagas Nordestinas", meta(r.text, "og:title"));
+
+// Comparação
+r = await call(A.cookie, "GET", "/api/compare?q=Zativa");
+const rankedBoth = (r.data.jobs || []).map((j) => j.job.id);
+check("união + recomendações: nenhuma coletada expirada", r.status === 200 && rankedBoth.length > 0 && rankedBoth.every((id) => both.includes(id)), rankedBoth.join(","));
+check("união + recomendações: recrutador ativo entra", rankedBoth.some((id) => id.startsWith("recruiter-")), rankedBoth.join(","));
+for (const [name, id] of [["expirada", expired], ["sem URL", noUrl], ["sem fetched_at", noFetch]]) {
+  r = await call(A.cookie, "GET", `/api/compare/mysql-${id}`);
+  check(`união + evidências: coletada ${name} -> 404`, r.status === 404, r.status);
+  r = await call(A.cookie, "POST", `/api/resumes/${resumeId}/compare/mysql-${id}`, {});
+  check(`união + comparar currículo: coletada ${name} -> 404`, r.status === 404, r.status);
+}
+r = await call(A.cookie, "POST", `/api/resumes/${resumeId}/compare/mysql-${live}`, {});
+check("união + comparar currículo: coletada ativa -> 200", r.status === 200, r.status);
+for (const [name, id] of [["nova", recNew], ["de 100 dias sem link", recOld]]) {
+  r = await call(A.cookie, "GET", `/api/compare/recruiter-${id}`);
+  check(`evidências: recrutador ${name} -> 200`, r.status === 200, r.status);
+  r = await call(A.cookie, "POST", `/api/resumes/${resumeId}/compare/recruiter-${id}`, {});
+  check(`comparar currículo: recrutador ${name} -> 200`, r.status === 200 && r.data.job?.id === `recruiter-${id}`, r.status);
+}
+r = await call(A.cookie, "GET", `/api/compare/recruiter-${recPaused}`);
+check("evidências: recrutador pausado -> 404", r.status === 404, r.status);
+r = await call(A.cookie, "POST", `/api/resumes/${resumeId}/compare/recruiter-${recPaused}`, {});
+check("comparar currículo: recrutador pausado -> 404", r.status === 404, r.status);
+
+sql("DELETE FROM employer_jobs WHERE company LIKE 'Zativa%'");
 sql("DELETE FROM jobs WHERE source LIKE 'Zativa%'");
 summary();

@@ -64,8 +64,8 @@ for (const path of ["/portal?state=PE&sort=recent", "/portal/jobs?area=Tecnologi
 // Como o scraper grava: estado por extenso e "mid_level". Os acentos vão em hexadecimal.
 const utf8 = (text) => `CONVERT(0x${Buffer.from(text).toString("hex")} USING utf8mb4)`;
 for (const [title, state, area] of [["Y76 Enfermeiro", "Paraíba", "Saúde"], ["Y76 Pedreiro", "Rio Grande do Norte", "Construção"]]) {
-  sql(`INSERT INTO jobs (source,title,company,state,seniority,category,published_at)
-       VALUES ('TesteA','${title}','Y76',${utf8(state)},'mid_level',${utf8(area)},NOW())`);
+  sql(`INSERT INTO jobs (source,source_url,title,company,state,seniority,category,published_at)
+       VALUES ('TesteA','https://exemplo.test/y76','${title}','Y76',${utf8(state)},'mid_level',${utf8(area)},NOW())`);
 }
 check("sigla acha estado por extenso", only(await get("search=Y76&state=PB"), "Y76 Enfermeiro") && only(await get("search=Y76&state=RN"), "Y76 Pedreiro"));
 check("área com acento", only(await get(`search=Y76&area=${encodeURIComponent("Saúde")}`), "Y76 Enfermeiro"));
@@ -74,8 +74,8 @@ check("pleno acha mid_level", (await get("search=Y76&seniority=pleno")).data.tot
 // "Incluir vagas que não informam": vazio, NULL e título com palavras parecidas.
 const plain = (title, extra = {}) => {
   const j = { work_mode: "NULL", seniority: "NULL", employment_type: "NULL", ...extra };
-  sql(`INSERT INTO jobs (source,title,company,work_mode,seniority,employment_type,published_at)
-       VALUES ('TesteA',${utf8(title)},'X76',${j.work_mode},${j.seniority},${j.employment_type},NOW())`);
+  sql(`INSERT INTO jobs (source,source_url,title,company,work_mode,seniority,employment_type,published_at)
+       VALUES ('TesteA','https://exemplo.test/x76',${utf8(title)},'X76',${j.work_mode},${j.seniority},${j.employment_type},NOW())`);
 };
 plain("X76 Remoto CLT Junior", { work_mode: "'remote'", seniority: "'junior'", employment_type: "'clt'" });
 plain("X76 Presencial PJ Senior", { work_mode: "'onsite'", seniority: "'senior'", employment_type: "'pj'" });
@@ -85,8 +85,8 @@ plain("X76 Enfermeiro de Internação");
 plain("X76 Estagiária de Pedagogia");
 plain("X76 Cozinheiro Principal");
 // Ordem: quem confirma o filtro vem antes, mesmo sendo mais antigo.
-const ordered = (title, extra) => sql(`INSERT INTO jobs (source,title,company,work_mode,employment_type,published_at)
-  VALUES ('TesteA','${title}','O76',${extra.mode},${extra.contract},NOW() - INTERVAL ${extra.days} DAY)`);
+const ordered = (title, extra) => sql(`INSERT INTO jobs (source,source_url,title,company,work_mode,employment_type,published_at)
+  VALUES ('TesteA','https://exemplo.test/o76','${title}','O76',${extra.mode},${extra.contract},NOW() - INTERVAL ${extra.days} DAY)`);
 ordered("O76 Confirma dois", { mode: "'remote'", contract: "'clt'", days: 40 });
 ordered("O76 Confirma um", { mode: "'remote'", contract: "NULL", days: 20 });
 ordered("O76 Nao informa recente", { mode: "NULL", contract: "NULL", days: 0 });

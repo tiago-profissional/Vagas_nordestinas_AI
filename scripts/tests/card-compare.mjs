@@ -38,7 +38,7 @@ check("filtro de modalidade", r.data.jobs.length === 1 && r.data.jobs[0].job.mod
 const hex = (text) => `CONVERT(0x${Buffer.from(text).toString("hex")} USING utf8mb4)`;
 sql(`UPDATE jobs SET category=${hex("Tecnologia")} WHERE title='Zcmp Dev React'`);
 sql(`UPDATE jobs SET category=${hex("Compras & Logística")} WHERE title='Zcmp Dev Java'`);
-sql("INSERT INTO jobs (source,title,company,description,published_at) VALUES ('t','Zcmp Sem Dados','Empresa','Texto.',NOW())");
+sql("INSERT INTO jobs (source,source_url,title,company,description,published_at) VALUES ('t','https://exemplo.test/zcmp-sd','Zcmp Sem Dados','Empresa','Texto.',NOW())");
 const names = (res) => res.data.jobs.map(({ job }) => job.title).sort().join("|");
 r = await call(A.cookie, "GET", "/api/compare?q=Zcmp");
 check("as áreas existentes vêm para o filtro", ["Tecnologia", "Compras & Logística"].every((a) => r.data.areas.includes(a)), r.data.areas);

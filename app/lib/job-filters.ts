@@ -187,7 +187,10 @@ const placeholders = (list: unknown[]) => list.map(() => "?").join(", ");
 
 export function buildJobsQuery(filters: JobFilters, columns: JobColumns): JobsQuery {
   // Só vagas ativas (45 dias em UTC, URL http/https): ver job-active.ts
-  const conditions = ["title IS NOT NULL", "TRIM(title) <> ''", ACTIVE_JOB_CONDITION];
+  // Com a união (`origin`), a regra de ativa já está dentro do ramo `jobs` da união: a vaga de
+  // recrutador não tem source_url nem prazo de 45 dias, só o status "Ativa".
+  const conditions = ["title IS NOT NULL", "TRIM(title) <> ''"];
+  if (!columns.origin) conditions.push(ACTIVE_JOB_CONDITION);
   const params: (string | number)[] = [];
   const add = (condition: string, ...values: (string | number)[]) => {
     conditions.push(condition);
