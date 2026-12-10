@@ -51,6 +51,10 @@ um de cada vez, nesta ordem:
 | 8 | `2026-12-05-fase2-lote-71.sql` | conversa dos chamados |
 | 9 | `2026-12-05-fase2-lote-78-59-79-80-81.sql` | currículos salvos e registro de exclusão |
 | 10 | `2026-12-10-employer-job-status-log.sql` | registro das mudanças de status (pausar e arquivar) das vagas de recrutador |
+| 11 | `2026-12-11-companies.sql` | empresas, membros e histórico da empresa, mais a coluna `company_id` nas vagas de recrutador (as vagas que já existem continuam avulsas) |
+
+Faça backup do banco antes do 10 e do 11. Sem o 11, o site funciona como antes e as rotas
+`/api/company*` respondem 503. Para desfazer o 11, veja o cabeçalho do próprio arquivo.
 
 Todos podem rodar duas vezes: testado em MariaDB 10.4 local, com o banco idêntico depois da segunda vez.
 Por isso, na dúvida sobre o que já foi aplicado, rode todos. Os de número 1, 2 e 3 provavelmente
