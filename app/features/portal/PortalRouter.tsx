@@ -9,6 +9,7 @@ import AdminUsers from "./admin/AdminUsers.jsx";
 import AiResume from "./resume/AiResume.jsx";
 import CreateJob from "./jobs/CreateJob.jsx";
 import DashboardJobs from "./jobs/dashboard.jsx";
+import CompanyPage from "./company/CompanyPage.jsx";
 import EditJob from "./jobs/EditJob.jsx";
 import Footer from "./shared/Footer.jsx";
 import Headers from "./shared/Headers.jsx";
@@ -153,6 +154,10 @@ export default function PortalRouter() {
     protectedRoute = true;
     requiredRoles = ["recruiter", "admin"];
     page = <DashboardJobs />;
+  } else if (pathname === "/empresa") {
+    protectedRoute = true;
+    requiredRoles = ["recruiter", "admin"];
+    page = <CompanyPage />;
   } else if (pathname === "/create-job") {
     protectedRoute = true;
     requiredRoles = ["recruiter", "admin"];
