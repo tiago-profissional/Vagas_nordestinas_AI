@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 
 import { getJobsPool as getPool } from "../../../lib/jobs-db";
+import { ACTIVE_JOB_BY_ID, ACTIVE_JOB_CONDITION } from "@/app/lib/job-active";
 import { buildJobsQuery, parseJobFilters } from "@/app/lib/job-filters";
 
 type ScraperJobRow = RowDataPacket & {
@@ -77,7 +78,9 @@ async function getFacets(pool: Pool): Promise<JobFacets> {
        AND column_name IN ('salary_min', 'salary_max')`,
   );
   const [sources] = await pool.query<(RowDataPacket & { source: string })[]>(
-    "SELECT DISTINCT source FROM jobs WHERE source IS NOT NULL AND TRIM(source) <> '' ORDER BY source LIMIT 30",
+    `SELECT DISTINCT source FROM jobs
+     WHERE source IS NOT NULL AND TRIM(source) <> '' AND ${ACTIVE_JOB_CONDITION}
+     ORDER BY source LIMIT 30`,
   );
   const value = {
     salary: Number(columns[0]?.total) === 2,
@@ -105,7 +108,7 @@ export async function GET(request: Request) {
       }
 
       const [result] = await pool.query<ScraperJobRow[]>(
-        `${getJobSelect()} WHERE id = ? LIMIT 1`,
+        `${getJobSelect()} WHERE ${ACTIVE_JOB_BY_ID} LIMIT 1`,
         [id],
       );
       rows = result;

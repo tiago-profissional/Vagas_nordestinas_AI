@@ -1,11 +1,13 @@
 /**
- * Card #76: filtros e ordenação da busca de vagas. Módulo puro (sem
- * imports), usado pela tela (URL) e pelo servidor (SQL), testado em
+ * Card #76: filtros e ordenação da busca de vagas. Módulo puro (só importa
+ * a regra de vaga ativa), usado pela tela (URL) e pelo servidor (SQL), testado em
  * scripts/tests/unit-76.mjs.
  *
  * Regras: valor inválido na URL é ignorado, sem erro. O SQL só recebe texto
  * do usuário como parâmetro; colunas e ordenação vêm de listas fechadas.
  */
+
+import { ACTIVE_JOB_CONDITION } from "./job-active";
 
 export const NORDESTE_FIRST_STATES = [
   "AL", "BA", "CE", "MA", "PB", "PE", "PI", "RN", "SE",
@@ -24,6 +26,7 @@ export const SALARY_PRESENCE = { with: "Com salário informado", without: "Sem s
 export const SORT_OPTIONS = { recent: "Mais recentes", relevance: "Relevância", salary: "Maior salário" } as const;
 
 export const MAX_TECHS = 5;
+
 
 export type JobFilters = {
   search: string;
@@ -147,7 +150,8 @@ export type JobsQuery = {
 const placeholders = (list: unknown[]) => list.map(() => "?").join(", ");
 
 export function buildJobsQuery(filters: JobFilters, columns: JobColumns): JobsQuery {
-  const conditions = ["title IS NOT NULL", "TRIM(title) <> ''"];
+  // Só vagas ativas (45 dias em UTC, URL http/https): ver job-active.ts
+  const conditions = ["title IS NOT NULL", "TRIM(title) <> ''", ACTIVE_JOB_CONDITION];
   const params: (string | number)[] = [];
   const add = (condition: string, ...values: (string | number)[]) => {
     conditions.push(condition);
@@ -176,7 +180,7 @@ export function buildJobsQuery(filters: JobFilters, columns: JobColumns): JobsQu
     add(`LOWER(TRIM(employment_type)) IN (${placeholders(values)})`, ...values);
   }
   if (filters.period) {
-    add("COALESCE(published_at, fetched_at) >= (NOW() - INTERVAL ? DAY)", Number(filters.period));
+    add("COALESCE(published_at, fetched_at) >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? DAY)", Number(filters.period));
   }
   if (filters.source) add("source = ?", filters.source);
   const techs = parseTechs(filters.tech);

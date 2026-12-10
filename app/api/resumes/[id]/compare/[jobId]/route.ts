@@ -2,6 +2,7 @@ import type { RowDataPacket } from "mysql2/promise";
 import { NextResponse } from "next/server";
 
 import { getAuthPool } from "../../../../../lib/auth";
+import { ACTIVE_JOB_BY_ID } from "../../../../../lib/job-active";
 import { readBodyWithLimit } from "../../../../../lib/cv-upload-guards";
 import { applySuggestions, compareWithJob } from "../../../../../lib/resume-compare";
 import { diffProfiles } from "../../../../../lib/resume-profile";
@@ -43,7 +44,7 @@ export async function POST(request: Request, context: Context) {
     }
 
     if (!jobId) throw new ResumeError("Vaga não encontrada.", 404);
-    const [jobs] = await getAuthPool().execute<JobRow[]>("SELECT id, title, company, description FROM jobs WHERE id = ? LIMIT 1", [Number(jobId)]);
+    const [jobs] = await getAuthPool().execute<JobRow[]>(`SELECT id, title, company, description FROM jobs WHERE ${ACTIVE_JOB_BY_ID} LIMIT 1`, [Number(jobId)]);
     if (!jobs[0]) throw new ResumeError("Vaga não encontrada.", 404);
     const job = { title: jobs[0].title ?? "", description: (jobs[0].description ?? "").slice(0, 60_000) };
     const preview = applySuggestions(profile, job, accept);

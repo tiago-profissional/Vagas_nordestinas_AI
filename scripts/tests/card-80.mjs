@@ -4,7 +4,7 @@ import { makeDocx, SAMPLE_CV, formWith, waitResume } from "./docx.mjs";
 
 await waitServer();
 sql("DELETE FROM jobs WHERE source = 'T80'");
-sql("INSERT INTO jobs (source,title,company,description) VALUES ('T80','Dev React Z80','Z80','Requisitos: React, SQL, Docker')");
+sql("INSERT INTO jobs (source,source_url,title,company,description) VALUES ('T80','https://exemplo.test/vaga-80','Dev React Z80','Z80','Requisitos: React, SQL, Docker')");
 const jobId = sql("SELECT id FROM jobs WHERE source = 'T80'");
 const a = await signup("cmp-a");
 const b = await signup("cmp-b");

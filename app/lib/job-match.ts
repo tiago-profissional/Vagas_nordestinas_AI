@@ -6,6 +6,7 @@ import type { RowDataPacket } from "mysql2/promise";
 
 import type { Contract, JobFilters as CompareFilters, RankedJob, Seniority, WorkMode } from "../dashboard/compare/data/types";
 import { getAuthPool } from "./auth";
+import { ACTIVE_JOB_BY_ID } from "./job-active";
 import { buildJobsQuery, likePattern, parseJobFilters } from "./job-filters";
 import { compareWithJob, matchScore } from "./resume-compare";
 import type { ResumeProfile } from "./resume-profile";
@@ -97,6 +98,6 @@ export async function rankJobs(profile: ResumeProfile, params: URLSearchParams):
 export async function findJobText(jobId: string) {
   const id = /^(?:mysql-)?([1-9]\d{0,9})$/.exec(jobId)?.[1];
   if (!id) return null;
-  const [rows] = await getAuthPool().execute<JobRow[]>(`SELECT ${COLUMNS} FROM jobs WHERE id = ? LIMIT 1`, [Number(id)]);
+  const [rows] = await getAuthPool().execute<JobRow[]>(`SELECT ${COLUMNS} FROM jobs WHERE ${ACTIVE_JOB_BY_ID} LIMIT 1`, [Number(id)]);
   return rows[0] ? jobText(rows[0]) : null;
 }
