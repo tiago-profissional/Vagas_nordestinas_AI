@@ -6,6 +6,8 @@ import {
   getAuthPool,
   getSessionUser,
 } from "./auth";
+import { companiesReady, findMembership } from "./company";
+import { canChangeJobStatus } from "./company-rules";
 import {
   JOB_STATUS,
   nextJobStatus,
@@ -25,6 +27,8 @@ export type ManagedJobRow = RowDataPacket & {
   description: string;
   url: string | null;
   status: string;
+  company_id: number | null;
+  responsible_name: string | null;
   created_at: Date | string;
   updated_at: Date | string;
 };
@@ -247,6 +251,10 @@ export function toManagedJob(row: ManagedJobRow) {
     description: row.description,
     url: row.url,
     status: row.status,
+    // Vaga de empresa (company_id preenchido) ou avulsa (vazio).
+    company_id: row.company_id ?? null,
+    scope: row.company_id ? "company" : "personal",
+    responsible_name: row.company_id ? row.responsible_name ?? null : null,
     created_at: row.created_at,
     updated_at: row.updated_at,
     source: "Vagas Nordestinas",
@@ -254,8 +262,58 @@ export function toManagedJob(row: ManagedJobRow) {
   };
 }
 
-const MANAGED_JOB_COLUMNS = `id, title, company, city, state, work_mode, employment_type,
-  salary_min, salary_max, description, url, status, created_at, updated_at`;
+/**
+ * Quem gerencia a vaga (ver, editar, mudar status). Avaliado pelo próprio SQL, no momento em que
+ * a consulta roda, com o vínculo ATUAL da pessoa: sair ou ser removido da empresa corta o acesso
+ * na hora, sem janela entre "ler quem eu sou" e "alterar a vaga".
+ * - vaga de empresa (company_id): só quem é membro DA EMPRESA; o user_id (responsável) não vale;
+ * - vaga avulsa (company_id vazio): só o user_id.
+ * Sem as tabelas de empresa (migration não aplicada), tudo é avulso, como antes.
+ */
+export type JobAccess = { companies: boolean };
+
+export async function getJobAccess(): Promise<JobAccess> {
+  return { companies: await companiesReady() };
+}
+
+export function accessCondition(access: JobAccess, userId: number, alias = "employer_jobs") {
+  if (!access.companies) return { sql: `${alias}.user_id = ?`, params: [userId] };
+  return {
+    sql: `(${alias}.company_id IN (SELECT cm.company_id FROM company_members cm WHERE cm.user_id = ?)
+           OR (${alias}.company_id IS NULL AND ${alias}.user_id = ?))`,
+    params: [userId, userId],
+  };
+}
+
+/** Colunas devolvidas ao painel (inclui o nome do responsável nas vagas de empresa). */
+export function managedJobSelect(access: JobAccess, alias = "employer_jobs") {
+  const base = ["id", "title", "company", "city", "state", "work_mode", "employment_type", "salary_min", "salary_max", "description", "url", "status", "created_at", "updated_at"]
+    .map((column) => `${alias}.${column}`)
+    .join(", ");
+  return access.companies
+    ? `${base}, ${alias}.company_id,
+       CASE WHEN ${alias}.company_id IS NULL THEN NULL
+            ELSE (SELECT u.name FROM users u WHERE u.id = ${alias}.user_id) END AS responsible_name`
+    : `${base}, NULL AS company_id, NULL AS responsible_name`;
+}
+
+/** Id da empresa da pessoa, para gravar na vaga nova (vazio se não tiver empresa). */
+export const COMPANY_ID_OF_USER = "(SELECT cm.company_id FROM company_members cm WHERE cm.user_id = ? LIMIT 1)";
+
+export async function findManagedJob(id: number, userId: number) {
+  const access = await getJobAccess();
+  const condition = accessCondition(access, userId);
+  const [rows] = await getAuthPool().execute<ManagedJobRow[]>(
+    `SELECT ${managedJobSelect(access)}
+     FROM employer_jobs
+     WHERE employer_jobs.id = ? AND ${condition.sql}
+     LIMIT 1`,
+    [id, ...condition.params],
+  );
+  if (!rows[0]) throw new MyJobsError("Vaga não encontrada.", 404);
+  return rows[0];
+}
+
 
 const ACTION_VERBS: Record<JobStatusAction, string> = {
   pause: "pausar",
@@ -268,7 +326,7 @@ const ACTION_VERBS: Record<JobStatusAction, string> = {
  * Pausa, reativa, arquiva ou restaura uma vaga e registra a mudança em
  * `employer_job_status_events`, tudo na mesma transação: sem registro, não muda.
  *
- * Só o dono da vaga ou um admin mexe no status. Para qualquer outra pessoa a vaga
+ * Quem gerencia a vaga (ver `accessCondition`) ou um admin mexe no status. Para qualquer outra pessoa a vaga
  * "não existe" (404), igual ao resto de /api/my-jobs. `tolerateNoop` deixa
  * "arquivar" numa vaga já arquivada passar sem erro (o Excluir do painel).
  */
@@ -281,14 +339,24 @@ export async function changeManagedJobStatus(
   const connection = await getAuthPool().getConnection();
   try {
     await connection.beginTransaction();
+    const companies = await companiesReady();
     const [found] = await connection.execute<
-      (RowDataPacket & { id: number; user_id: number; status: string })[]
+      (RowDataPacket & { id: number; user_id: number; company_id: number | null; status: string })[]
     >(
-      "SELECT id, user_id, status FROM employer_jobs WHERE id = ? LIMIT 1 FOR UPDATE",
+      `SELECT id, user_id, ${companies ? "company_id" : "NULL AS company_id"}, status
+       FROM employer_jobs WHERE id = ? LIMIT 1 FOR UPDATE`,
       [jobId],
     );
     const current = found[0];
-    if (!current || (current.user_id !== user.id && user.role !== "admin")) {
+    const membership = companies ? await findMembership(user.id, connection) : null;
+    if (
+      !current ||
+      !canChangeJobStatus(
+        user,
+        { user_id: Number(current.user_id), company_id: current.company_id === null ? null : Number(current.company_id) },
+        membership,
+      )
+    ) {
       throw new MyJobsError("Vaga não encontrada.", 404);
     }
 
@@ -317,7 +385,7 @@ export async function changeManagedJobStatus(
     }
 
     const [rows] = await connection.execute<ManagedJobRow[]>(
-      `SELECT ${MANAGED_JOB_COLUMNS} FROM employer_jobs WHERE id = ? LIMIT 1`,
+      `SELECT ${managedJobSelect({ companies })} FROM employer_jobs WHERE employer_jobs.id = ? LIMIT 1`,
       [jobId],
     );
     await connection.commit();

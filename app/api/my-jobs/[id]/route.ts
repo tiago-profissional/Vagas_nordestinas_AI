@@ -3,14 +3,16 @@ import { NextResponse } from "next/server";
 
 import { getAuthPool } from "../../../lib/auth";
 import {
-  ManagedJobRow,
+  accessCondition,
+  MyJobsError,
   changeManagedJobStatus,
+  findManagedJob,
+  getJobAccess,
   myJobsErrorResponse,
   parseManagedJobId,
   readManagedJobInput,
   requireJobManager,
   toManagedJob,
-  MyJobsError,
 } from "../../../lib/my-jobs";
 
 export const runtime = "nodejs";
@@ -20,27 +22,11 @@ type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
-const JOB_SELECT = `id, title, company, city, state, work_mode, employment_type,
-                    salary_min, salary_max, description, url, status, created_at,
-                    updated_at`;
-
-async function findOwnedJob(id: number, userId: number) {
-  const [rows] = await getAuthPool().execute<ManagedJobRow[]>(
-    `SELECT ${JOB_SELECT}
-     FROM employer_jobs
-     WHERE id = ? AND user_id = ?
-     LIMIT 1`,
-    [id, userId],
-  );
-  if (!rows[0]) throw new MyJobsError("Vaga não encontrada.", 404);
-  return rows[0];
-}
-
 export async function GET(request: Request, context: RouteContext) {
   try {
     const user = await requireJobManager(request);
     const { id } = await context.params;
-    const job = await findOwnedJob(parseManagedJobId(id), user.id);
+    const job = await findManagedJob(parseManagedJobId(id), user.id);
     return NextResponse.json(
       { success: true, job: toManagedJob(job) },
       { headers: { "Cache-Control": "no-store" } },
@@ -55,14 +41,16 @@ export async function PUT(request: Request, context: RouteContext) {
     const user = await requireJobManager(request);
     const { id: rawId } = await context.params;
     const id = parseManagedJobId(rawId);
-    const existing = await findOwnedJob(id, user.id);
+    const existing = await findManagedJob(id, user.id);
     const input = await readManagedJobInput(request, existing);
-    await getAuthPool().execute<ResultSetHeader>(
+    // O vínculo é checado de novo no próprio UPDATE (quem acabou de sair não edita).
+    const condition = accessCondition(await getJobAccess(), user.id);
+    const [updated] = await getAuthPool().execute<ResultSetHeader>(
       `UPDATE employer_jobs
        SET title = ?, company = ?, city = ?, state = ?, work_mode = ?,
            employment_type = ?, salary_min = ?, salary_max = ?, description = ?,
            url = ?, updated_at = CURRENT_TIMESTAMP
-       WHERE id = ? AND user_id = ?`,
+       WHERE id = ? AND ${condition.sql}`,
       [
         input.title,
         input.company,
@@ -75,10 +63,11 @@ export async function PUT(request: Request, context: RouteContext) {
         input.description,
         input.url,
         id,
-        user.id,
+        ...condition.params,
       ],
     );
-    const job = await findOwnedJob(id, user.id);
+    if (updated.affectedRows < 1) throw new MyJobsError("Vaga não encontrada.", 404);
+    const job = await findManagedJob(id, user.id);
     return NextResponse.json(
       { success: true, job: toManagedJob(job) },
       { headers: { "Cache-Control": "no-store" } },
