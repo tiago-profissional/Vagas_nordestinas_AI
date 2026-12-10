@@ -12,6 +12,7 @@
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 
+import { publicRecruiterCondition } from "./company-rules";
 import { ACTIVE_JOB_BY_ID, ACTIVE_JOB_CONDITION } from "./job-active";
 
 export type JobOrigin = "mysql" | "recruiter";
@@ -33,6 +34,8 @@ export type SourceColumns = { salary: boolean; category: boolean; description: b
 
 export type Setup = {
   recruiter: boolean;
+  /** Existem as tabelas de empresa: vaga de empresa Inativa deixa de ser pública. */
+  companies: boolean;
   /** Quando as tabelas têm collations diferentes, o texto do recrutador é convertido. */
   convert: { charset: string; collation: string } | null;
 };
@@ -46,7 +49,8 @@ const SAFE_NAME = /^[a-z0-9_]+$/i;
 
 /** Existe a tabela de vagas de recrutadores? E o texto dela tem a mesma collation da `jobs`? */
 export async function getPublicSetup(pool: Pool): Promise<Setup> {
-  if (setupCache && Date.now() - setupCache.at < SETUP_TTL_MS) return setupCache.value;
+  // Sem as tabelas de empresa, olha de novo em 30 s (a migration pode ser aplicada com o servidor no ar).
+  if (setupCache && Date.now() - setupCache.at < (setupCache.value.companies ? SETUP_TTL_MS : 30_000)) return setupCache.value;
   const [rows] = await pool.query<ColumnInfo[]>(
     `SELECT table_name AS table_name, character_set_name AS charset, collation_name AS collation
      FROM information_schema.columns
@@ -61,7 +65,13 @@ export async function getPublicSetup(pool: Pool): Promise<Setup> {
     && (mine.collation !== theirs.collation || mine.charset !== theirs.charset)) {
     convert = { charset: theirs.charset, collation: theirs.collation };
   }
-  const value = { recruiter: Boolean(mine), convert };
+  const [companyRows] = await pool.query<(RowDataPacket & { total: number })[]>(
+    `SELECT
+       (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'companies')
+       + (SELECT COUNT(*) FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'employer_jobs' AND COLUMN_NAME = 'company_id') AS total`,
+  );
+  const value = { recruiter: Boolean(mine), companies: Boolean(mine) && Number(companyRows[0]?.total) === 2, convert };
   setupCache = { at: Date.now(), value };
   return value;
 }
@@ -96,7 +106,7 @@ export function jobsFrom(setup: Setup, columns: SourceColumns) {
   ];
   return `(SELECT ${collected.join(", ")} FROM jobs WHERE ${ACTIVE_JOB_CONDITION}
     UNION ALL
-    SELECT ${recruiter.join(", ")} FROM employer_jobs WHERE status = 'Ativa') AS jobs`;
+    SELECT ${recruiter.join(", ")} FROM employer_jobs WHERE ${publicRecruiterCondition(setup.companies)}) AS jobs`;
 }
 
 /** Valor da coluna `origin` para a lista: a própria coluna na união, texto fixo sem recrutadores. */
@@ -105,7 +115,7 @@ export const originSelect = (recruiter: boolean) => (recruiter ? "origin" : "'my
 /** Há vaga de recrutador ativa? (Para oferecer "Recrutador" como fonte.) */
 export async function hasActiveRecruiterJobs(pool: Pool, setup: Setup) {
   if (!setup.recruiter) return false;
-  const [rows] = await pool.query<RowDataPacket[]>("SELECT 1 FROM employer_jobs WHERE status = 'Ativa' LIMIT 1");
+  const [rows] = await pool.query<RowDataPacket[]>(`SELECT 1 FROM employer_jobs WHERE ${publicRecruiterCondition(setup.companies)} LIMIT 1`);
   return rows.length > 0;
 }
 
@@ -134,7 +144,7 @@ export async function findPublicJob(pool: Pool, reference: string, descriptionLi
     const [rows] = await pool.query<TextRow[]>(
       `SELECT id, title, company, LEFT(description, ${descriptionLimit}) AS description, city, state, work_mode,
               employment_type, url
-       FROM employer_jobs WHERE id = ? AND status = 'Ativa' LIMIT 1`,
+       FROM employer_jobs WHERE id = ? AND ${publicRecruiterCondition(setup.companies)} LIMIT 1`,
       [ref.id],
     );
     return rows[0] ? { ...rows[0], origin: "recruiter" } : null;

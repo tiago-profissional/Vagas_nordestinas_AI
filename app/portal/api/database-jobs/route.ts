@@ -5,6 +5,7 @@ import { getJobAreas } from "../../../lib/job-areas";
 import { getJobsPool as getPool } from "../../../lib/jobs-db";
 import { ACTIVE_JOB_BY_ID, ACTIVE_JOB_CONDITION } from "@/app/lib/job-active";
 import { buildJobsQuery, parseJobFilters } from "@/app/lib/job-filters";
+import { publicRecruiterCondition } from "../../../lib/company-rules";
 import {
   getPublicSetup,
   hasActiveRecruiterJobs,
@@ -72,12 +73,12 @@ function getJobSelect(category: boolean) {
           FROM jobs`;
 }
 
-// Vaga de recrutador: só as ativas, e nunca o dono (user_id).
-const RECRUITER_SELECT = `SELECT id, 'recruiter' AS origin, '${RECRUITER_SOURCE}' AS source, url AS source_url,
+// Vaga de recrutador: só as públicas (Ativa, e de empresa Ativa), e nunca o dono (user_id).
+const recruiterSelect = (companies: boolean) => `SELECT id, 'recruiter' AS origin, '${RECRUITER_SOURCE}' AS source, url AS source_url,
                                  url AS apply_url, title, company, description, work_mode, employment_type,
                                  city, state, created_at AS published_at, created_at AS fetched_at,
                                  salary_min, salary_max
-                          FROM employer_jobs WHERE status = 'Ativa'`;
+                          FROM employer_jobs WHERE ${publicRecruiterCondition(companies)}`;
 
 function getJobCardSelect({ salary, category }: JobFacets, recruiter: boolean, from: string) {
   return `SELECT id, ${originSelect(recruiter)}, title, company, work_mode, seniority, employment_type, city, state,
@@ -133,10 +134,11 @@ export async function GET(request: Request) {
       }
 
       const { category } = await getFacets(pool);
-      if (ref.origin === "recruiter" && !(await getPublicSetup(pool)).recruiter) {
+      const detailSetup = ref.origin === "recruiter" ? await getPublicSetup(pool) : null;
+      if (detailSetup && !detailSetup.recruiter) {
         rows = [];
-      } else if (ref.origin === "recruiter") {
-        [rows] = await pool.query<ScraperJobRow[]>(`${RECRUITER_SELECT} AND id = ? LIMIT 1`, [ref.id]);
+      } else if (detailSetup) {
+        [rows] = await pool.query<ScraperJobRow[]>(`${recruiterSelect(detailSetup.companies)} AND id = ? LIMIT 1`, [ref.id]);
       } else {
         [rows] = await pool.query<ScraperJobRow[]>(`${getJobSelect(category)} WHERE ${ACTIVE_JOB_BY_ID} LIMIT 1`, [ref.id]);
       }
