@@ -20,8 +20,8 @@ const create = async (cookie, extra = {}) => {
 };
 
 // Uma vaga coletada com o MESMO número de uma de recrutador: os ids não podem se misturar.
-const mysqlId = Number(sql(`INSERT INTO jobs (source, title, company, description, work_mode, city, state, published_at)
-     VALUES ('TesteRec', 'ZR Coletada igual', 'ZR Coleta', 'zrpalavra coletada', 'remote', 'Recife', 'PE', NOW() - INTERVAL 30 DAY); SELECT LAST_INSERT_ID();`));
+const mysqlId = Number(sql(`INSERT INTO jobs (source, source_url, title, company, description, work_mode, city, state, published_at)
+     VALUES ('TesteRec', 'https://exemplo.test/zr', 'ZR Coletada igual', 'ZR Coleta', 'zrpalavra coletada', 'remote', 'Recife', 'PE', NOW() - INTERVAL 30 DAY); SELECT LAST_INSERT_ID();`));
 const created = await create(owner.cookie, { salary_min: 5000, salary_max: 8000 });
 sql(`UPDATE employer_jobs SET id=${mysqlId} WHERE id=${created}`);
 const a = mysqlId;

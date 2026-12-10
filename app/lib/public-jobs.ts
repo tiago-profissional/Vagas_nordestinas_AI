@@ -5,9 +5,14 @@
  * - Id público: `mysql-<n>` (coletada) e `recruiter-<n>` (recrutador). O id
  *   privado `employer-<n>` continua só para o dono, em /api/my-jobs.
  * - Nunca sai daqui o dono da vaga (user_id) nem a vaga que não está ativa.
+ * - "Ativa" tem dois sentidos: vaga coletada vale pela regra de job-active.ts (link http/https e
+ *   vista nos últimos 45 dias); vaga de recrutador vale enquanto o status for "Ativa", sem prazo
+ *   e sem exigir link.
  * - Sem a tabela employer_jobs (migration não aplicada), tudo segue como antes.
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
+
+import { ACTIVE_JOB_BY_ID, ACTIVE_JOB_CONDITION } from "./job-active";
 
 export type JobOrigin = "mysql" | "recruiter";
 
@@ -89,7 +94,7 @@ export function jobsFrom(setup: Setup, columns: SourceColumns) {
     text("city"), text("state"), `'${RECRUITER_SOURCE}'`, "created_at", "created_at", "salary_min", "salary_max", "NULL",
     ...(columns.description ? [text("description")] : []),
   ];
-  return `(SELECT ${collected.join(", ")} FROM jobs
+  return `(SELECT ${collected.join(", ")} FROM jobs WHERE ${ACTIVE_JOB_CONDITION}
     UNION ALL
     SELECT ${recruiter.join(", ")} FROM employer_jobs WHERE status = 'Ativa') AS jobs`;
 }
@@ -137,7 +142,7 @@ export async function findPublicJob(pool: Pool, reference: string, descriptionLi
   const [rows] = await pool.query<TextRow[]>(
     `SELECT id, title, company, LEFT(description, ${descriptionLimit}) AS description, city, state, work_mode,
             employment_type, COALESCE(NULLIF(apply_url, ''), source_url) AS url
-     FROM jobs WHERE id = ? LIMIT 1`,
+     FROM jobs WHERE ${ACTIVE_JOB_BY_ID} LIMIT 1`,
     [ref.id],
   );
   return rows[0] ? { ...rows[0], origin: "mysql" } : null;
