@@ -3,7 +3,12 @@ import { NextResponse } from "next/server";
 
 import { getAuthPool } from "../../lib/auth";
 import {
+  COMPANY_ID_OF_USER,
   ManagedJobRow,
+  accessCondition,
+  findManagedJob,
+  getJobAccess,
+  managedJobSelect,
   myJobsErrorResponse,
   readManagedJobInput,
   requireJobManager,
@@ -13,19 +18,18 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const JOB_SELECT = `id, title, company, city, state, work_mode, employment_type,
-                    salary_min, salary_max, description, url, status, created_at,
-                    updated_at`;
-
 export async function GET(request: Request) {
   try {
     const user = await requireJobManager(request);
+    // As vagas da minha empresa (se eu for membro) e as minhas avulsas.
+    const access = await getJobAccess();
+    const condition = accessCondition(access, user.id);
     const [rows] = await getAuthPool().execute<ManagedJobRow[]>(
-      `SELECT ${JOB_SELECT}
+      `SELECT ${managedJobSelect(access)}
        FROM employer_jobs
-       WHERE user_id = ?
-       ORDER BY created_at DESC, id DESC`,
-      [user.id],
+       WHERE ${condition.sql}
+       ORDER BY employer_jobs.created_at DESC, employer_jobs.id DESC`,
+      condition.params,
     );
     return NextResponse.json(
       { success: true, jobs: rows.map(toManagedJob) },
@@ -41,11 +45,13 @@ export async function POST(request: Request) {
     const user = await requireJobManager(request);
     const input = await readManagedJobInput(request);
     const pool = getAuthPool();
+    // Vaga nova de quem é membro de uma empresa entra na empresa; sem empresa, fica avulsa.
+    const access = await getJobAccess();
     const [result] = await pool.execute<ResultSetHeader>(
       `INSERT INTO employer_jobs
          (user_id, title, company, city, state, work_mode, employment_type,
-          salary_min, salary_max, description, url)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          salary_min, salary_max, description, url${access.companies ? ", company_id" : ""})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${access.companies ? `, ${COMPANY_ID_OF_USER}` : ""})`,
       [
         user.id,
         input.title,
@@ -58,23 +64,18 @@ export async function POST(request: Request) {
         input.salary_max,
         input.description,
         input.url,
+        ...(access.companies ? [user.id] : []),
       ],
     );
-    const [rows] = await pool.execute<ManagedJobRow[]>(
-      `SELECT ${JOB_SELECT}
-       FROM employer_jobs
-       WHERE id = ? AND user_id = ?
-       LIMIT 1`,
-      [result.insertId, user.id],
-    );
-    if (!rows[0]) {
+    const job = await findManagedJob(result.insertId, user.id).catch(() => null);
+    if (!job) {
       return NextResponse.json(
         { message: "Não foi possível carregar a vaga criada." },
         { status: 500 },
       );
     }
     return NextResponse.json(
-      { success: true, job: toManagedJob(rows[0]) },
+      { success: true, job: toManagedJob(job) },
       { status: 201, headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
