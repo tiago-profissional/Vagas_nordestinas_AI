@@ -8,6 +8,7 @@ import {
   savedJobsErrorResponse,
   toPublicSavedJob,
 } from "../../lib/saved-jobs";
+import { findClosedJobKeys, jobRefKey } from "../../lib/closed-jobs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,8 +17,12 @@ export async function GET(request: Request) {
   try {
     const user = await requireSavedJobsUser(request);
     const rows = await listSavedJobs(user.id);
+    const closed = await findClosedJobKeys(rows);
     return NextResponse.json(
-      { success: true, saved_jobs: rows.map(toPublicSavedJob) },
+      {
+        success: true,
+        saved_jobs: rows.map((row) => toPublicSavedJob(row, closed.has(jobRefKey(row)))),
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {

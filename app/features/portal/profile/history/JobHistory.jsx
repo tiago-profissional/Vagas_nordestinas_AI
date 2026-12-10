@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { Link } from "../../shared/navigation/router";
+import ClosedJobBadge from "../../jobs/ClosedJobBadge";
 import {
   clearJobHistoryApi,
   fetchJobHistoryApi,
@@ -193,9 +194,15 @@ export default function JobHistory() {
                           {views.map((view) => (
                             <tr key={view.id}>
                               <td>
-                                <Link to={`/jobs/${encodeURIComponent(view.job_id)}`}>
-                                  {view.title}
-                                </Link>
+                                {view.job_closed ? (
+                                  <>
+                                    {view.title} <ClosedJobBadge />
+                                  </>
+                                ) : (
+                                  <Link to={`/jobs/${encodeURIComponent(view.job_id)}`}>
+                                    {view.title}
+                                  </Link>
+                                )}
                               </td>
                               <td>
                                 {view.company}

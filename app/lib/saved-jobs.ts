@@ -69,7 +69,7 @@ export async function readSavedJobInput(request: Request): Promise<ApplicationIn
   }
 }
 
-export function toPublicSavedJob(row: SavedJobRow) {
+export function toPublicSavedJob(row: SavedJobRow, jobClosed = false) {
   return {
     id: row.id,
     job_id: row.job_id,
@@ -78,6 +78,7 @@ export function toPublicSavedJob(row: SavedJobRow) {
     company: row.company,
     location: row.location,
     apply_url: row.apply_url,
+    job_closed: jobClosed,
     created_at: row.created_at,
   };
 }

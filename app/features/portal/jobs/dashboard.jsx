@@ -2,8 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, Link } from "../shared/navigation/router";
 import toast from "react-hot-toast";
 
-import { getJobsByUser, deleteJob } from "../services/jobs/jobsApi";
+import { getJobsByUser, changeJobStatusApi } from "../services/jobs/jobsApi";
 import { logoutFromNext } from "../services/auth/authApi.js";
+import {
+  JOB_ACTION_LABELS,
+  JOB_STATUS,
+  availableJobActions,
+} from "@/app/lib/job-status";
 
 import "../styles/admin/dashboardJobs.css";
 
@@ -21,13 +26,47 @@ function getWorkModeDisplay(value) {
   return { label: value || "N/A", badge: "" };
 }
 
+const ACTION_ICONS = {
+  pause: "⏸",
+  reactivate: "▶",
+  archive: "📦",
+  restore: "↩",
+};
+
+const ACTION_DONE = {
+  pause: "Vaga pausada. Ela saiu da busca.",
+  reactivate: "Vaga reativada. Ela voltou para a busca.",
+  archive: "Vaga arquivada. Você pode restaurá-la quando quiser.",
+  restore: "Vaga restaurada como Pausada. Reative para voltar à busca.",
+};
+
+const ARCHIVE_CONFIRM =
+  "Arquivar esta vaga? Ela sai da busca e dos links compartilhados. " +
+  "Quem salvou ou se candidatou continua vendo no histórico, como \"Vaga encerrada\". " +
+  "Você pode restaurar depois.";
+
+const FILTERS = [
+  { value: "open", label: "Ativas e pausadas" },
+  { value: JOB_STATUS.active, label: "Ativas" },
+  { value: JOB_STATUS.paused, label: "Pausadas" },
+  { value: JOB_STATUS.archived, label: "Arquivadas" },
+  { value: "all", label: "Todas" },
+];
+
+function matchesFilter(job, filter) {
+  if (filter === "all") return true;
+  if (filter === "open") return job.status !== JOB_STATUS.archived;
+  return job.status === filter;
+}
+
 function DashboardJobs() {
   const navigate = useNavigate();
 
   const [jobs, setJobs] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [deletingId, setDeletingId] = useState(null);
+  const [pendingId, setPendingId] = useState(null);
+  const [filter, setFilter] = useState("open");
 
   useEffect(() => {
     let active = true;
@@ -55,26 +94,19 @@ function DashboardJobs() {
     };
   }, []);
 
-  const handleDelete = async (id) => {
-    const confirmDelete = window.confirm("Deseja deletar esta vaga?");
-    if (!confirmDelete) return;
-
-    const loadingToast = toast.loading("Deletando vaga...");
+  const handleStatusChange = async (job, action) => {
+    if (pendingId !== null) return;
+    if (action === "archive" && !window.confirm(ARCHIVE_CONFIRM)) return;
 
     try {
-      setDeletingId(id);
-      const data = await deleteJob(id);
-      if (!data?.success) {
-        throw new Error(data?.message || "Falha ao deletar vaga.");
-      }
-      setJobs((prev) => prev.filter((job) => job.id !== id));
-      toast.dismiss(loadingToast);
-      toast.success("Vaga deletada com sucesso!");
+      setPendingId(job.id);
+      const updated = await changeJobStatusApi(job.id, action);
+      setJobs((prev) => prev.map((item) => (item.id === job.id ? updated : item)));
+      toast.success(ACTION_DONE[action]);
     } catch (err) {
-      toast.dismiss(loadingToast);
-      toast.error(err?.message || "Erro ao deletar vaga.");
+      toast.error(err?.message || "Não foi possível mudar o status da vaga.");
     } finally {
-      setDeletingId(null);
+      setPendingId(null);
     }
   };
 
@@ -92,11 +124,16 @@ function DashboardJobs() {
   const stats = useMemo(
     () => ({
       total: jobs.length,
-      active: jobs.filter((j) => j.status === "Ativa").length,
-      published: jobs.filter((j) => j.status === "Publicada").length,
-      draft: jobs.filter((j) => j.status === "Rascunho").length,
+      active: jobs.filter((j) => j.status === JOB_STATUS.active).length,
+      paused: jobs.filter((j) => j.status === JOB_STATUS.paused).length,
+      archived: jobs.filter((j) => j.status === JOB_STATUS.archived).length,
     }),
     [jobs]
+  );
+
+  const visibleJobs = useMemo(
+    () => jobs.filter((job) => matchesFilter(job, filter)),
+    [jobs, filter]
   );
 
   return (
@@ -167,21 +204,21 @@ function DashboardJobs() {
 
               <div className="vn-dashboard-jobs__stat-card">
                 <span className="vn-dashboard-jobs__stat-label">
-                  Publicadas
+                  Pausadas
                 </span>
 
-                <h3 className="vn-dashboard-jobs__stat-number text-blue">
-                  {stats.published}
+                <h3 className="vn-dashboard-jobs__stat-number text-purple">
+                  {stats.paused}
                 </h3>
               </div>
 
               <div className="vn-dashboard-jobs__stat-card">
                 <span className="vn-dashboard-jobs__stat-label">
-                  Rascunhos
+                  Arquivadas
                 </span>
 
-                <h3 className="vn-dashboard-jobs__stat-number text-purple">
-                  {stats.draft}
+                <h3 className="vn-dashboard-jobs__stat-number">
+                  {stats.archived}
                 </h3>
               </div>
             </section>
@@ -193,80 +230,109 @@ function DashboardJobs() {
             ) : jobs.length === 0 ? (
               <p role="status">Nenhuma vaga cadastrada ainda.</p>
             ) : (
-              <section className="vn-dashboard-jobs__table-wrap">
-                <div className="vn-dashboard-jobs__table">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Título</th>
-                        <th>Cidade</th>
-                        <th>Modalidade</th>
-                        <th>Status</th>
-                        <th>Ações</th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {jobs.map((job) => {
-                        const mode = getWorkModeDisplay(job.work_mode);
-                        return (
-                          <tr key={job.id}>
-                            <td>{job.title}</td>
-
-                            <td>
-                              {job.city}
-                              {job.state ? `, ${job.state}` : ""}
-                            </td>
-
-                            <td>
-                              <span
-                                className={`badge${mode.badge ? ` badge--${mode.badge}` : ""}`}
-                              >
-                                {mode.label}
-                              </span>
-                            </td>
-
-                            <td>
-                              <span
-                                className={`badge badge--${(
-                                  job.status || ""
-                                ).toLowerCase()}`}
-                              >
-                                {job.status || "Sem status"}
-                              </span>
-                            </td>
-
-                            <td className="vn-dashboard-jobs__actions">
-                              <Link
-                                to={`/jobs/${job.id}`}
-                                aria-label="Visualizar vaga"
-                              >
-                                👁
-                              </Link>
-
-                              <Link
-                                to={`/edit-job/${job.id}`}
-                                aria-label="Editar vaga"
-                              >
-                                ✏️
-                              </Link>
-
-                              <button
-                                type="button"
-                                onClick={() => handleDelete(job.id)}
-                                disabled={deletingId === job.id}
-                                aria-label="Deletar vaga"
-                              >
-                                {deletingId === job.id ? "…" : "🗑"}
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+              <>
+                <div className="vn-app-filters">
+                  <label>
+                    <span>Mostrar</span>
+                    <select
+                      value={filter}
+                      onChange={(event) => setFilter(event.target.value)}
+                    >
+                      {FILTERS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
-              </section>
+
+                {visibleJobs.length === 0 ? (
+                  <p role="status">Nenhuma vaga com este filtro.</p>
+                ) : (
+                  <section className="vn-dashboard-jobs__table-wrap">
+                    <div className="vn-dashboard-jobs__table vn-dashboard-jobs__table--stack">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Título</th>
+                            <th>Cidade</th>
+                            <th>Modalidade</th>
+                            <th>Status</th>
+                            <th>Ações</th>
+                          </tr>
+                        </thead>
+
+                        <tbody>
+                          {visibleJobs.map((job) => {
+                            const mode = getWorkModeDisplay(job.work_mode);
+                            const busy = pendingId !== null;
+                            return (
+                              <tr key={job.id}>
+                                <td data-label="Título" className="vn-dashboard-jobs__job-title">{job.title}</td>
+
+                                <td data-label="Cidade">
+                                  {job.city}
+                                  {job.state ? `, ${job.state}` : ""}
+                                </td>
+
+                                <td data-label="Modalidade">
+                                  <span
+                                    className={`badge${mode.badge ? ` badge--${mode.badge}` : ""}`}
+                                  >
+                                    {mode.label}
+                                  </span>
+                                </td>
+
+                                <td data-label="Status">
+                                  <span
+                                    className={`badge badge--${(
+                                      job.status || ""
+                                    ).toLowerCase()}`}
+                                  >
+                                    {job.status || "Sem status"}
+                                  </span>
+                                </td>
+
+                                <td data-label="Ações" className="vn-dashboard-jobs__actions">
+                                  <Link
+                                    to={`/jobs/${job.id}`}
+                                    aria-label="Visualizar vaga"
+                                    title="Visualizar"
+                                  >
+                                    👁
+                                  </Link>
+
+                                  <Link
+                                    to={`/edit-job/${job.id}`}
+                                    aria-label="Editar vaga"
+                                    title="Editar"
+                                  >
+                                    ✏️
+                                  </Link>
+
+                                  {availableJobActions(job.status).map((action) => (
+                                    <button
+                                      key={action}
+                                      type="button"
+                                      onClick={() => handleStatusChange(job, action)}
+                                      disabled={busy}
+                                      aria-label={`${JOB_ACTION_LABELS[action]} vaga`}
+                                      title={JOB_ACTION_LABELS[action]}
+                                    >
+                                      {pendingId === job.id ? "…" : ACTION_ICONS[action]}
+                                    </button>
+                                  ))}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                )}
+              </>
             )}
           </main>
         </div>

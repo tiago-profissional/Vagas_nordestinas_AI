@@ -10,6 +10,7 @@ import {
   saveApplication,
   toPublicApplication,
 } from "../../lib/applications";
+import { findClosedJobKeys, jobRefKey } from "../../lib/closed-jobs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,10 +25,11 @@ export async function GET(request: Request) {
        ORDER BY updated_at DESC, id DESC`,
       [user.id],
     );
+    const closed = await findClosedJobKeys(rows);
     return NextResponse.json(
       {
         success: true,
-        applications: rows.map(toPublicApplication),
+        applications: rows.map((row) => toPublicApplication(row, closed.has(jobRefKey(row)))),
       },
       { headers: { "Cache-Control": "no-store" } },
     );

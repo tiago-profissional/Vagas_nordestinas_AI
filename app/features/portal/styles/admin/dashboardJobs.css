@@ -234,6 +234,17 @@
   color: var(--cor-sucesso);
 }
 
+.vn-dashboard-jobs .badge--pausada {
+  background: var(--cor-aviso-fundo);
+  color: var(--cor-aviso);
+}
+
+.vn-dashboard-jobs .badge--arquivada {
+  background: var(--cor-superficie-suave);
+  color: var(--cor-texto);
+  border: 1px solid var(--cor-borda);
+}
+
 .vn-dashboard-jobs .badge--publicada {
   background: var(--cor-info-fundo);
   color: var(--cor-info);
@@ -571,3 +582,87 @@
 .vn-alert-form h2, .vn-alert-form p { grid-column: 1 / -1; margin: 0; }
 .vn-alert-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 0.9rem; }
 .vn-alert-form input, .vn-alert-form select { min-height: 40px; padding: 0 10px; border: 1px solid #d9c7b5; border-radius: 8px; font: inherit; }
+
+/* "Vaga encerrada": registro guardado de uma vaga que saiu do ar (pausada, arquivada ou apagada). */
+.vn-closed-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 10px;
+  color: #44474a;
+  background: #eceeef;
+  border: 1px solid #cfd3d6;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* Painel de vagas no celular: cada vaga vira um cartão, para o título e os botões ficarem juntos na tela. */
+@media (max-width: 768px) {
+  .vn-dashboard-jobs__table--stack {
+    overflow-x: visible;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .vn-dashboard-jobs__table--stack table,
+  .vn-dashboard-jobs__table--stack tbody {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .vn-dashboard-jobs__table--stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .vn-dashboard-jobs__table--stack tbody tr {
+    display: block;
+    margin-bottom: var(--espaco-3);
+    padding: var(--espaco-2) 0;
+    background: var(--cor-superficie);
+    border: 1px solid var(--cor-borda);
+    border-radius: var(--raio-card);
+    box-shadow: var(--sombra-card);
+  }
+
+  .vn-dashboard-jobs__table--stack td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espaco-3);
+    padding: var(--espaco-2) var(--espaco-4);
+    border-top: 0;
+    text-align: right;
+  }
+
+  .vn-dashboard-jobs__table--stack td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    color: var(--cor-titulo);
+    font-weight: 700;
+    text-align: left;
+  }
+
+  .vn-dashboard-jobs__table--stack td.vn-dashboard-jobs__job-title {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .vn-dashboard-jobs__table--stack td.vn-dashboard-jobs__actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    white-space: normal;
+  }
+
+  .vn-dashboard-jobs__table--stack td.vn-dashboard-jobs__actions::before {
+    flex-basis: 100%;
+  }
+}

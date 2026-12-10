@@ -40,9 +40,14 @@ pelas rotas Next `/api/auth/login`, `/api/auth/register`,
 assinado; respostas e logs não incluem tokens ou senhas. A recuperação grava
 apenas o hash do token em `password_resets` e envia o link por SMTP.
 
-O gerenciamento de vagas próprias (listar, criar, editar e excluir) usa as
-rotas Next `/api/my-jobs` e `/api/my-jobs/[id]`, com sessão e escopo pelo
-proprietário. Antes de usar em outro ambiente, aplique
+O gerenciamento de vagas próprias (listar, criar, editar, pausar, reativar,
+arquivar e restaurar) usa as rotas Next `/api/my-jobs`, `/api/my-jobs/[id]` e
+`/api/my-jobs/[id]/status`, com sessão e escopo pelo proprietário (o admin também
+muda o status). O status é Ativa, Pausada ou Arquivada, e só Ativa aparece para o
+público. O botão Excluir arquiva; quem salvou a vaga ou se candidatou continua a
+vê-la no histórico, marcada como "Vaga encerrada", e cada mudança fica em
+`employer_job_status_events` (migration `2026-12-10-employer-job-status-log.sql`).
+Excluir a conta continua apagando as vagas de verdade. Antes de usar em outro ambiente, aplique
 `database/migrations/2026-12-01-create-employer-jobs.sql`; a tabela
 `employer_jobs` mantém as vagas de recrutadores separadas das tabelas `jobs` e
 `github_jobs` usadas pelas listagens. O comparador continua usando o serviço
