@@ -1,5 +1,6 @@
 // Card #76: leitura da URL, montagem do SQL e filtro local (sem servidor).
-import { parseJobFilters, jobFiltersToQuery, buildJobsQuery, filterJobsLocally, likePattern, hasActiveJobFilters, hasUnknownGroup, EMPTY_JOB_FILTERS } from "../../app/lib/job-filters.ts";
+import "./ts-hooks.mjs";
+const { parseJobFilters, jobFiltersToQuery, buildJobsQuery, filterJobsLocally, likePattern, hasActiveJobFilters, hasUnknownGroup, EMPTY_JOB_FILTERS } = await import("../../app/lib/job-filters.ts");
 
 let ok = 0, fail = 0;
 const check = (n, c) => { c ? ok++ : fail++; console.log(`${c ? "PASSOU" : "FALHOU"}  ${n}`); };

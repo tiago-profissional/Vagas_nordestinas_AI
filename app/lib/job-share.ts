@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { RowDataPacket } from "mysql2/promise";
 
+import { ACTIVE_JOB_BY_ID } from "./job-active";
 import { fetchJob } from "./githubJobs";
 import { getJobsPool } from "./jobs-db";
 import { findPublicJob } from "./public-jobs";
@@ -100,7 +101,7 @@ async function findDatabaseJob(numericId: string): Promise<PublicJobSummary | nu
   if (!pool) return null;
   const [rows] = await pool.query<JobsTableRow[]>(
     `SELECT title, company, city, state, work_mode, description
-     FROM jobs WHERE id = ? LIMIT 1`,
+     FROM jobs WHERE ${ACTIVE_JOB_BY_ID} LIMIT 1`,
     [id],
   );
   const row = rows[0];

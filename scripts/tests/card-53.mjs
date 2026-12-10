@@ -3,7 +3,7 @@ import { call, check, sql, summary, waitServer, XSS } from "./helpers.mjs";
 
 await waitServer();
 sql("DELETE FROM jobs WHERE source='T53'"); // pode rodar de novo no mesmo banco
-const id = sql(`INSERT INTO jobs (source,title,company,description,city,state) VALUES ('T53','Dev Zshare','Acme Share',
+const id = sql(`INSERT INTO jobs (source,source_url,title,company,description,city,state) VALUES ('T53','https://exemplo.test/vaga-53','Dev Zshare','Acme Share',
   '<p>Vaga <b>remota</b> de React.</p><script>alert(53)</script>','Natal','RN'); SELECT LAST_INSERT_ID();`);
 // Robôs de prévia (WhatsApp, Facebook) recebem os metadados já dentro do <head>.
 const page = (path, headers = {}) => call(null, "GET", path, undefined, { Accept: "text/html", "User-Agent": "facebookexternalhit/1.1", ...headers });
