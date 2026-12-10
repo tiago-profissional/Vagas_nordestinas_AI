@@ -9,7 +9,9 @@
 import type { RowDataPacket } from "mysql2/promise";
 
 import { getAuthPool } from "./auth";
-import { JOB_STATUS, jobRefKey, recruiterJobNumber } from "./job-status";
+import { companiesReady } from "./company";
+import { publicRecruiterCondition } from "./company-rules";
+import { jobRefKey, recruiterJobNumber } from "./job-status";
 
 export { jobRefKey };
 
@@ -27,10 +29,12 @@ export async function findClosedJobKeys(items: JobRef[]): Promise<Set<string>> {
   const ids = [...new Set(numbers.values())];
   let activeIds: Set<number>;
   try {
+    // "Encerrada" é o contrário de "pública": pausada, arquivada, de empresa inativa ou apagada.
+    const visible = publicRecruiterCondition(await companiesReady());
     const [rows] = await getAuthPool().execute<(RowDataPacket & { id: number })[]>(
       `SELECT id FROM employer_jobs
-       WHERE status = ? AND id IN (${ids.map(() => "?").join(", ")})`,
-      [JOB_STATUS.active, ...ids],
+       WHERE ${visible} AND id IN (${ids.map(() => "?").join(", ")})`,
+      ids,
     );
     activeIds = new Set(rows.map((row) => Number(row.id)));
   } catch (error) {
