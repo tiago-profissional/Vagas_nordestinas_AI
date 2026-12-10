@@ -9,6 +9,7 @@ import {
   sessionCookieOptions,
 } from "../../../lib/auth";
 import { removeStoredAvatar } from "../../../lib/avatar-storage";
+import { companiesReady, detachUserFromCompany } from "../../../lib/company";
 import { removeResumeFile } from "../../../lib/resume-files";
 import { auditAccountDeletion, listResumeFiles } from "../../../lib/resumes";
 import {
@@ -45,6 +46,12 @@ export async function DELETE(request: Request) {
           );
         }
       }
+
+      // Empresa: a pessoa sai da empresa ANTES de a conta ser apagada, na mesma transação.
+      // Membro: as vagas da empresa que ele respondia passam ao dono. Dono com outros membros:
+      // o membro mais antigo vira dono. Dono sozinho: a empresa e as vagas dela são apagadas de
+      // verdade. As vagas avulsas dele saem junto com a conta (ON DELETE CASCADE do usuário).
+      if (await companiesReady()) await detachUserFromCompany(connection, user.id);
 
       const userOwnedTables = [
         "candidaturas",
