@@ -13,8 +13,8 @@ r = await call(A.cookie, "GET", "/api/compare");
 check("sem currículo: resume null e nenhuma vaga", r.status === 200 && r.data.resume === null && r.data.jobs.length === 0, r.status);
 
 sql("DELETE FROM jobs WHERE title LIKE 'Zcmp%'"); // pode rodar de novo no mesmo banco
-const seed = (title, description, mode) => sql(`INSERT INTO jobs (source,title,company,description,work_mode,city,state,published_at)
-  VALUES ('t','${title}','Empresa','${description}','${mode}','Recife','PE',NOW()); SELECT LAST_INSERT_ID();`);
+const seed = (title, description, mode) => sql(`INSERT INTO jobs (source,source_url,title,company,description,work_mode,city,state,published_at)
+  VALUES ('t','https://exemplo.test/${encodeURIComponent(title)}','${title}','Empresa','${description}','${mode}','Recife','PE',NOW()); SELECT LAST_INSERT_ID();`);
 const good = seed("Zcmp Dev React", "Precisamos de React, Python e SQL.", "remote");
 seed("Zcmp Dev Java", "Precisamos de Java e Spring.", "onsite");
 
