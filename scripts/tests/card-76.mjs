@@ -5,8 +5,8 @@ await waitServer();
 sql("DELETE FROM jobs WHERE source IN ('TesteA','TesteB')");
 const seed = (title, extra = {}) => {
   const j = { source: "TesteA", company: "Empresa Z76", work_mode: "remote", seniority: "", employment_type: "CLT", city: "Recife", state: "PE", min: "NULL", max: "NULL", days: 0, description: "", category: "Outros", ...extra };
-  sql(`INSERT INTO jobs (source,title,company,description,work_mode,seniority,employment_type,city,state,salary_min,salary_max,published_at,category)
-       VALUES ('${j.source}','${title}','${j.company}','${j.description}','${j.work_mode}','${j.seniority}','${j.employment_type}','${j.city}','${j.state}',${j.min},${j.max},NOW() - INTERVAL ${j.days} DAY,'${j.category}')`);
+  sql(`INSERT INTO jobs (source,source_url,title,company,description,work_mode,seniority,employment_type,city,state,salary_min,salary_max,published_at,category)
+       VALUES ('${j.source}','https://exemplo.test/${encodeURIComponent(title)}','${title}','${j.company}','${j.description}','${j.work_mode}','${j.seniority}','${j.employment_type}','${j.city}','${j.state}',${j.min},${j.max},NOW() - INTERVAL ${j.days} DAY,'${j.category}')`);
 };
 seed("Z76 Dev React Junior", { min: 3000, max: 4000, description: "react e node", category: "Tecnologia" });
 seed("Z76 Analista Senior", { source: "TesteB", work_mode: "onsite", employment_type: "PJ", city: "Natal", state: "RN", min: 9000, max: 12000, days: 20, category: "Vendas" });

@@ -3,6 +3,7 @@ import type { Pool, RowDataPacket } from "mysql2/promise";
 
 import { getJobAreas } from "../../../lib/job-areas";
 import { getJobsPool as getPool } from "../../../lib/jobs-db";
+import { ACTIVE_JOB_BY_ID, ACTIVE_JOB_CONDITION } from "@/app/lib/job-active";
 import { buildJobsQuery, parseJobFilters } from "@/app/lib/job-filters";
 import {
   getPublicSetup,
@@ -100,7 +101,9 @@ async function getFacets(pool: Pool): Promise<JobFacets> {
   const names = new Set(columns.map((row) => String(row.name).toLowerCase()));
   const { category, areas } = await getJobAreas(pool);
   const [sources] = await pool.query<(RowDataPacket & { source: string })[]>(
-    "SELECT DISTINCT source FROM jobs WHERE source IS NOT NULL AND TRIM(source) <> '' ORDER BY source LIMIT 30",
+    `SELECT DISTINCT source FROM jobs
+     WHERE source IS NOT NULL AND TRIM(source) <> '' AND ${ACTIVE_JOB_CONDITION}
+     ORDER BY source LIMIT 30`,
   );
   const value = {
     salary: names.has("salary_min") && names.has("salary_max"),
@@ -135,7 +138,7 @@ export async function GET(request: Request) {
       } else if (ref.origin === "recruiter") {
         [rows] = await pool.query<ScraperJobRow[]>(`${RECRUITER_SELECT} AND id = ? LIMIT 1`, [ref.id]);
       } else {
-        [rows] = await pool.query<ScraperJobRow[]>(`${getJobSelect(category)} WHERE id = ? LIMIT 1`, [ref.id]);
+        [rows] = await pool.query<ScraperJobRow[]>(`${getJobSelect(category)} WHERE ${ACTIVE_JOB_BY_ID} LIMIT 1`, [ref.id]);
       }
       return NextResponse.json({
         configured: true,
