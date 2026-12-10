@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "../shared/navigation/router";
 import toast from "react-hot-toast";
-import { createJobApi } from "../services/jobs/jobsApi.js";
+import { createJobApi, getMyCompanyApi } from "../services/jobs/jobsApi.js";
 
 import "../styles/admin/createjob.css";
 
@@ -24,6 +24,24 @@ export default function CreateJob({ onCancel }) {
   const [form, setForm] = useState(EMPTY_FORM);
 
   const [submitting, setSubmitting] = useState(false);
+  const [companyName, setCompanyName] = useState("");
+
+  // Quem é de uma empresa já começa com o nome dela no campo (continua editável: o nome
+  // digitado em cada vaga é o que aparece na busca).
+  useEffect(() => {
+    let active = true;
+    getMyCompanyApi()
+      .then((result) => {
+        const name = result?.company?.name || "";
+        if (!active || !name) return;
+        setCompanyName(name);
+        setForm((prev) => (prev.company ? prev : { ...prev, company: name }));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function setField(name, value) {
     setForm((prev) => ({
@@ -193,6 +211,11 @@ export default function CreateJob({ onCancel }) {
                   placeholder="Ex: Minha empresa"
                   required
                 />
+                {companyName && (
+                  <small>
+                    Esta vaga fica na empresa {companyName}, e todos os membros dela podem gerenciá-la.
+                  </small>
+                )}
               </div>
 
               <div className="cj-field">

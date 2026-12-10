@@ -94,6 +94,7 @@ export default function Header({
     pathname.startsWith("/portal/jobs/");
   const dashboardActive =
     pathname === "/portal/dashboard" ||
+    pathname === "/portal/empresa" ||
     pathname.startsWith("/portal/create-job") ||
     pathname.startsWith("/portal/edit-job");
   const aiResumeActive =

@@ -317,6 +317,48 @@ export async function changeJobStatusApi(id, action) {
   return result.job;
 }
 
+async function companyRequest(path = "", options = {}) {
+  const { method = "GET", body, signal } = options;
+  const response = await fetch(`/api/company${path}`, {
+    method,
+    headers: {
+      Accept: "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal,
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const error = new Error(
+      data?.message || "Não foi possível concluir a operação da empresa.",
+    );
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+/** Empresa da pessoa: { company, role, members } (company nula se não tiver). */
+export const getMyCompanyApi = (options) => companyRequest("", options);
+export const createCompanyApi = (body) => companyRequest("", { method: "POST", body });
+export const updateCompanyApi = (body) => companyRequest("", { method: "PUT", body });
+/** action: deactivate | reactivate. Empresa inativa some da busca com as vagas dela. */
+export const setCompanyStatusApi = (action) =>
+  companyRequest("/status", { method: "POST", body: { action } });
+export const addCompanyMemberApi = (email) =>
+  companyRequest("/members", { method: "POST", body: { email } });
+export const removeCompanyMemberApi = (userId) =>
+  companyRequest(`/members/${encodeURIComponent(String(userId))}`, { method: "DELETE" });
+export const leaveCompanyApi = () => companyRequest("/leave", { method: "POST", body: {} });
+export const transferCompanyApi = (userId) =>
+  companyRequest("/transfer", { method: "POST", body: { user_id: userId } });
+export const attachJobsToCompanyApi = (ids) =>
+  companyRequest("/jobs/attach", { method: "POST", body: { ids } });
+
 export async function getJobs() { return fetchJobs(); }
 export async function deleteJob(id) { return deleteJobApi(id); }
 export async function getJobsByUser(options = {}) {

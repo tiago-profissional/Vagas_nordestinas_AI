@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, Link } from "../shared/navigation/router";
 import toast from "react-hot-toast";
 
-import { getJobsByUser, changeJobStatusApi } from "../services/jobs/jobsApi";
+import { getJobsByUser, changeJobStatusApi, getMyCompanyApi } from "../services/jobs/jobsApi";
 import { logoutFromNext } from "../services/auth/authApi.js";
 import {
   JOB_ACTION_LABELS,
@@ -11,6 +11,7 @@ import {
 } from "@/app/lib/job-status";
 
 import "../styles/admin/dashboardJobs.css";
+import "../styles/admin/company.css";
 
 function getWorkModeDisplay(value) {
   const mode = String(value || "").trim().toLowerCase();
@@ -67,6 +68,20 @@ function DashboardJobs() {
   const [loading, setLoading] = useState(true);
   const [pendingId, setPendingId] = useState(null);
   const [filter, setFilter] = useState("open");
+  const [companyInfo, setCompanyInfo] = useState(undefined);
+
+  // Aviso sobre a empresa (criar uma, ou empresa inativa). Falha em silêncio: o painel funciona sem.
+  useEffect(() => {
+    let active = true;
+    getMyCompanyApi()
+      .then((result) => {
+        if (active) setCompanyInfo(result);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -152,6 +167,13 @@ function DashboardJobs() {
               </button>
 
               <Link
+                to="/empresa"
+                className="vn-dashboard-jobs__sidebar-item"
+              >
+                Minha Empresa
+              </Link>
+
+              <Link
                 to="/create-job"
                 className="vn-dashboard-jobs__sidebar-item"
               >
@@ -182,6 +204,19 @@ function DashboardJobs() {
                 + Criar Nova Vaga
               </Link>
             </div>
+
+            {companyInfo && !companyInfo.company && (
+              <p className="vn-company-banner" role="note">
+                Você ainda não tem uma empresa. <Link to="/empresa">Crie uma</Link> para gerenciar as vagas junto
+                com outros recrutadores.
+              </p>
+            )}
+            {companyInfo?.company?.status === "Inativa" && (
+              <p className="vn-company-banner vn-company-banner--warning" role="status">
+                A empresa {companyInfo.company.name} está inativa: as vagas dela não aparecem na busca.{" "}
+                <Link to="/empresa">Ver empresa</Link>
+              </p>
+            )}
 
             <section className="vn-dashboard-jobs__stats">
               <div className="vn-dashboard-jobs__stat-card">
@@ -256,6 +291,7 @@ function DashboardJobs() {
                         <thead>
                           <tr>
                             <th>Título</th>
+                            <th>Vínculo</th>
                             <th>Cidade</th>
                             <th>Modalidade</th>
                             <th>Status</th>
@@ -270,6 +306,21 @@ function DashboardJobs() {
                             return (
                               <tr key={job.id}>
                                 <td data-label="Título" className="vn-dashboard-jobs__job-title">{job.title}</td>
+
+                                <td data-label="Vínculo">
+                                  {job.scope === "company" ? (
+                                    <>
+                                      <span className="badge badge--empresa">Empresa</span>
+                                      {job.responsible_name && (
+                                        <span className="vn-dashboard-jobs__responsible">
+                                          Responsável: {job.responsible_name}
+                                        </span>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <span className="badge badge--avulsa">Avulsa</span>
+                                  )}
+                                </td>
 
                                 <td data-label="Cidade">
                                   {job.city}
