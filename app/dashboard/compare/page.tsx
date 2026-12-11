@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import AiMode from "../../components/ai/AiMode";
 import { ResumeSummaryCard } from "./components/ResumeSummaryCard";
 import { FiltersCard } from "./components/FiltersCard";
 import { RecommendedJobs } from "./components/RecommendedJobs";
@@ -20,6 +21,7 @@ export default function ComparePage() {
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [explanation, setExplanation] = useState<JobExplanation | null>(null);
   const [explanationError, setExplanationError] = useState<string | null>(null);
+  const [engine, setEngine] = useState<"python" | "rules" | null>(null);
 
   // Busca a cada mudança de filtro (com 300 ms de espera ao digitar)
   useEffect(() => {
@@ -33,6 +35,7 @@ export default function ComparePage() {
         setResume(data.resume);
         setRanked(data.jobs);
         setAreas(data.areas);
+        setEngine(data.engine ?? null);
       } catch (failure) {
         if (controller.signal.aborted) return;
         setError(failure instanceof CompareError ? failure : new CompareError("Não foi possível carregar as vagas.", 0));
@@ -115,6 +118,7 @@ export default function ComparePage() {
       )}
       {loading && !error && <p className="cmp-next__text">Carregando vagas...</p>}
 
+      {!error && ranked.length > 0 && <p className="cmp-next__text"><AiMode mode={engine} /></p>}
       {!error && !(loading && ranked.length === 0) && <RecommendedJobs ranked={ranked} onSelect={selectJob} />}
 
       {selectedJobId && (
@@ -126,7 +130,7 @@ export default function ComparePage() {
           {explanationError && <p role="alert">{explanationError}</p>}
           {explanation && (
             <>
-              <p><strong>Compatibilidade: {explanation.score}%</strong></p>
+              <p><strong>Compatibilidade: {explanation.score}%</strong> <AiMode mode={explanation.engine} /></p>
               <p className="cmp-next__text">{explanation.disclaimer}</p>
               {explanation.matched_skills.map((evidence) => (
                 <article key={evidence.skill} className="cmp-evidence">

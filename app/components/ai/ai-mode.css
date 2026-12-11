@@ -1,0 +1,26 @@
+.ai-mode {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5;
+  background: #f1f3f4;
+  color: #3c4043;
+  border: 1px solid #dadce0;
+}
+.ai-mode[data-mode="python"],
+.ai-mode[data-mode="ai"] {
+  background: #e6f4ea;
+  color: #14532d;
+  border-color: #b7dfc2;
+}
+/* A explicação completa vai no title; para leitor de tela e no celular ela fica escondida do visual. */
+.ai-mode__hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

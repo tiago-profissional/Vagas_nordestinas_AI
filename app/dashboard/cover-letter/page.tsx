@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/Button";
 import { resumeRequest, type SavedResume } from "../../store/useCVStore";
+import AiMode from "../../components/ai/AiMode";
 import AiConsent from "../shared31/AiConsent";
 import ConfirmedResume from "../shared31/ConfirmedResume";
 import JobPicker, { jobFromUrl } from "../shared31/JobPicker";
@@ -86,6 +87,7 @@ function Letter({ resume }: { resume: SavedResume }) {
       {result && (
         <>
           <p className="vn-note">{result.disclaimer}</p>
+          <p><AiMode mode={result.mode} /></p>
           {result.notice && <p role="status">{result.notice}</p>}
           <label>
             Carta para {result.job.title}{result.job.company ? ` · ${result.job.company}` : ""} (pode editar)
