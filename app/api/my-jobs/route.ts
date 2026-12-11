@@ -12,8 +12,10 @@ import {
   myJobsErrorResponse,
   readManagedJobInput,
   requireJobManager,
+  resolveAcceptsApplications,
   toManagedJob,
 } from "../../lib/my-jobs";
+import { findMembership } from "../../lib/company";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,11 +49,15 @@ export async function POST(request: Request) {
     const pool = getAuthPool();
     // Vaga nova de quem é membro de uma empresa entra na empresa; sem empresa, fica avulsa.
     const access = await getJobAccess();
+    const accepts = await resolveAcceptsApplications(
+      input.accepts_applications,
+      access.companies && Boolean(await findMembership(user.id)),
+    );
     const [result] = await pool.execute<ResultSetHeader>(
       `INSERT INTO employer_jobs
          (user_id, title, company, city, state, work_mode, employment_type,
-          salary_min, salary_max, description, url${access.companies ? ", company_id" : ""})
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${access.companies ? `, ${COMPANY_ID_OF_USER}` : ""})`,
+          salary_min, salary_max, description, url${access.companies ? ", company_id" : ""}${accepts !== null ? ", accepts_applications" : ""})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${access.companies ? `, ${COMPANY_ID_OF_USER}` : ""}${accepts !== null ? ", ?" : ""})`,
       [
         user.id,
         input.title,
@@ -65,6 +71,7 @@ export async function POST(request: Request) {
         input.description,
         input.url,
         ...(access.companies ? [user.id] : []),
+        ...(accepts !== null ? [accepts ? 1 : 0] : []),
       ],
     );
     const job = await findManagedJob(result.insertId, user.id).catch(() => null);

@@ -8,6 +8,7 @@ import {
 } from "./auth";
 import { companiesReady, findMembership } from "./company";
 import { canChangeJobStatus } from "./company-rules";
+import { portalApplyReady } from "./portal-apply";
 import {
   JOB_STATUS,
   nextJobStatus,
@@ -29,6 +30,7 @@ export type ManagedJobRow = RowDataPacket & {
   status: string;
   company_id: number | null;
   responsible_name: string | null;
+  accepts_applications: number | null;
   created_at: Date | string;
   updated_at: Date | string;
 };
@@ -44,6 +46,8 @@ export type ManagedJobInput = {
   salary_max: number | null;
   description: string;
   url: string | null;
+  /** Só quando a tela manda: ligar ou desligar a candidatura pelo portal. */
+  accepts_applications?: boolean;
 };
 
 export class MyJobsError extends Error {
@@ -218,6 +222,12 @@ export async function readManagedJobInput(
     ),
     url: readUrl(value.url, existing?.url),
   };
+  if (value.accepts_applications !== undefined) {
+    if (typeof value.accepts_applications !== "boolean") {
+      throw new MyJobsError("A opção de receber candidaturas é inválida.", 422);
+    }
+    input.accepts_applications = value.accepts_applications;
+  }
 
   if (
     Buffer.byteLength(input.description, "utf8") > 60000
@@ -237,6 +247,23 @@ export async function readManagedJobInput(
   return input;
 }
 
+/**
+ * O que gravar em accepts_applications: null = não mexer. Ligar exige a migration e uma vaga de
+ * empresa (o consentimento do candidato cita a empresa). Desligar sempre vale.
+ */
+export async function resolveAcceptsApplications(requested: boolean | undefined, hasCompany: boolean) {
+  if (requested === undefined) return null;
+  const ready = await portalApplyReady();
+  if (!requested) return ready ? false : null;
+  if (!ready) {
+    throw new MyJobsError("A candidatura pelo portal ainda não está disponível. Tente novamente mais tarde.", 503);
+  }
+  if (!hasCompany) {
+    throw new MyJobsError("Só vagas de uma empresa recebem candidaturas pelo portal. Crie a sua empresa primeiro.", 422);
+  }
+  return true;
+}
+
 export function toManagedJob(row: ManagedJobRow) {
   return {
     id: `employer-${row.id}`,
@@ -253,6 +280,7 @@ export function toManagedJob(row: ManagedJobRow) {
     status: row.status,
     // Vaga de empresa (company_id preenchido) ou avulsa (vazio).
     company_id: row.company_id ?? null,
+    accepts_applications: Number(row.accepts_applications) === 1,
     scope: row.company_id ? "company" : "personal",
     responsible_name: row.company_id ? row.responsible_name ?? null : null,
     created_at: row.created_at,
@@ -270,10 +298,10 @@ export function toManagedJob(row: ManagedJobRow) {
  * - vaga avulsa (company_id vazio): só o user_id.
  * Sem as tabelas de empresa (migration não aplicada), tudo é avulso, como antes.
  */
-export type JobAccess = { companies: boolean };
+export type JobAccess = { companies: boolean; applications: boolean };
 
 export async function getJobAccess(): Promise<JobAccess> {
-  return { companies: await companiesReady() };
+  return { companies: await companiesReady(), applications: await portalApplyReady() };
 }
 
 export function accessCondition(access: JobAccess, userId: number, alias = "employer_jobs") {
@@ -290,11 +318,12 @@ export function managedJobSelect(access: JobAccess, alias = "employer_jobs") {
   const base = ["id", "title", "company", "city", "state", "work_mode", "employment_type", "salary_min", "salary_max", "description", "url", "status", "created_at", "updated_at"]
     .map((column) => `${alias}.${column}`)
     .join(", ");
+  const accepts = access.applications ? `${alias}.accepts_applications` : "0 AS accepts_applications";
   return access.companies
-    ? `${base}, ${alias}.company_id,
+    ? `${base}, ${alias}.company_id, ${accepts},
        CASE WHEN ${alias}.company_id IS NULL THEN NULL
             ELSE (SELECT u.name FROM users u WHERE u.id = ${alias}.user_id) END AS responsible_name`
-    : `${base}, NULL AS company_id, NULL AS responsible_name`;
+    : `${base}, NULL AS company_id, ${accepts}, NULL AS responsible_name`;
 }
 
 /** Id da empresa da pessoa, para gravar na vaga nova (vazio se não tiver empresa). */
@@ -385,7 +414,7 @@ export async function changeManagedJobStatus(
     }
 
     const [rows] = await connection.execute<ManagedJobRow[]>(
-      `SELECT ${managedJobSelect({ companies })} FROM employer_jobs WHERE employer_jobs.id = ? LIMIT 1`,
+      `SELECT ${managedJobSelect({ companies, applications: await portalApplyReady() })} FROM employer_jobs WHERE employer_jobs.id = ? LIMIT 1`,
       [jobId],
     );
     await connection.commit();

@@ -19,6 +19,8 @@ import {
   toPublicApplication,
 } from "../../../lib/applications";
 import { getAuthPool } from "../../../lib/auth";
+import { eraseSharedData, hasLiveSharedData, loadSharedInfo, withShared } from "../../../lib/portal-apply";
+import { withdrawalErasesSharedData } from "../../../lib/portal-apply-rules";
 import { isJobClosed } from "../../../lib/closed-jobs";
 import { consumeRateLimit, tooManyRequestsResponse } from "../../../lib/rate-limit";
 
@@ -40,8 +42,9 @@ export async function GET(request: Request, context: RouteContext) {
     if (!application) throw new ApplicationsError("Candidatura não encontrada.", 404);
     const events = await listApplicationEvents(id, user.id);
     const closed = await isJobClosed(application);
+    const shared = await loadSharedInfo([id]);
     return NextResponse.json(
-      { success: true, application: toPublicApplication(application, closed), events },
+      { success: true, application: withShared(toPublicApplication(application, closed), shared), events },
       { headers: NO_STORE },
     );
   } catch (error) {
@@ -88,6 +91,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       cleanNote = cleaned;
     }
 
+    let erasedShared = 0;
     const connection = await getAuthPool().getConnection();
     try {
       await connection.beginTransaction();
@@ -114,11 +118,14 @@ export async function PATCH(request: Request, context: RouteContext) {
            WHERE id = ? AND user_id = ?`,
           [status, id, user.id],
         );
+        // Retirar revoga o consentimento: a cópia enviada à empresa é apagada na mesma transação.
+        if (withdrawalErasesSharedData(status)) erasedShared = await eraseSharedData(connection, id);
         await recordApplicationEvent(connection, {
           applicationId: id,
           userId: user.id,
           fromStatus: isApplicationStatus(current) ? current : null,
           toStatus: status,
+          note: erasedShared > 0 ? "Os dados enviados à empresa foram apagados" : undefined,
         });
       }
       if (cleanNote !== undefined) {
@@ -142,8 +149,9 @@ export async function PATCH(request: Request, context: RouteContext) {
     return NextResponse.json(
       {
         success: true,
-        application: toPublicApplication(application, await isJobClosed(application)),
+        application: withShared(toPublicApplication(application, await isJobClosed(application)), await loadSharedInfo([id])),
         events: await listApplicationEvents(id, user.id),
+        shared_data_erased: erasedShared > 0,
       },
       { headers: NO_STORE },
     );
@@ -156,14 +164,30 @@ export async function DELETE(request: Request, context: RouteContext) {
   try {
     const user = await requireApplicationUser(request);
     const id = parseApplicationId((await context.params).id);
-    const [result] = await getAuthPool().execute<ResultSetHeader>(
-      "DELETE FROM portal_job_applications WHERE id = ? AND user_id = ?",
-      [id, user.id],
-    );
-    if (result.affectedRows !== 1) {
-      throw new ApplicationsError("Candidatura não encontrada.", 404);
+    // Excluir o registro também apaga o que foi enviado à empresa (a linha do envio sai junto, por
+    // cascata). Não impede um novo envio depois, com consentimento novo.
+    const connection = await getAuthPool().getConnection();
+    let sharedDataDeleted = false;
+    try {
+      await connection.beginTransaction();
+      const [owned] = await connection.execute<(RowDataPacket & { id: number })[]>(
+        "SELECT id FROM portal_job_applications WHERE id = ? AND user_id = ? FOR UPDATE",
+        [id, user.id],
+      );
+      if (!owned[0]) throw new ApplicationsError("Candidatura não encontrada.", 404);
+      sharedDataDeleted = await hasLiveSharedData(connection, id);
+      await connection.execute<ResultSetHeader>(
+        "DELETE FROM portal_job_applications WHERE id = ? AND user_id = ?",
+        [id, user.id],
+      );
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback().catch(() => undefined);
+      throw error;
+    } finally {
+      connection.release();
     }
-    return NextResponse.json({ success: true }, { headers: NO_STORE });
+    return NextResponse.json({ success: true, shared_data_deleted: sharedDataDeleted }, { headers: NO_STORE });
   } catch (error) {
     return applicationsErrorResponse(error);
   }
