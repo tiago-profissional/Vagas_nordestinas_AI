@@ -12,6 +12,7 @@ import {
   parseManagedJobId,
   readManagedJobInput,
   requireJobManager,
+  resolveAcceptsApplications,
   toManagedJob,
 } from "../../../lib/my-jobs";
 
@@ -45,11 +46,12 @@ export async function PUT(request: Request, context: RouteContext) {
     const input = await readManagedJobInput(request, existing);
     // O vínculo é checado de novo no próprio UPDATE (quem acabou de sair não edita).
     const condition = accessCondition(await getJobAccess(), user.id);
+    const accepts = await resolveAcceptsApplications(input.accepts_applications, existing.company_id !== null && existing.company_id !== undefined);
     const [updated] = await getAuthPool().execute<ResultSetHeader>(
       `UPDATE employer_jobs
        SET title = ?, company = ?, city = ?, state = ?, work_mode = ?,
            employment_type = ?, salary_min = ?, salary_max = ?, description = ?,
-           url = ?, updated_at = CURRENT_TIMESTAMP
+           url = ?${accepts !== null ? ", accepts_applications = ?" : ""}, updated_at = CURRENT_TIMESTAMP
        WHERE id = ? AND ${condition.sql}`,
       [
         input.title,
@@ -62,6 +64,7 @@ export async function PUT(request: Request, context: RouteContext) {
         input.salary_max,
         input.description,
         input.url,
+        ...(accepts !== null ? [accepts ? 1 : 0] : []),
         id,
         ...condition.params,
       ],

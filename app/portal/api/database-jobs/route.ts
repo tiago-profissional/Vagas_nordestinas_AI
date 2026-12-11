@@ -6,6 +6,7 @@ import { getJobsPool as getPool } from "../../../lib/jobs-db";
 import { ACTIVE_JOB_BY_ID, ACTIVE_JOB_CONDITION } from "@/app/lib/job-active";
 import { buildJobsQuery, parseJobFilters } from "@/app/lib/job-filters";
 import { publicRecruiterCondition } from "../../../lib/company-rules";
+import { jobAcceptsPortalApplications } from "../../../lib/portal-apply";
 import {
   getPublicSetup,
   hasActiveRecruiterJobs,
@@ -142,9 +143,11 @@ export async function GET(request: Request) {
       } else {
         [rows] = await pool.query<ScraperJobRow[]>(`${getJobSelect(category)} WHERE ${ACTIVE_JOB_BY_ID} LIMIT 1`, [ref.id]);
       }
+      // Vaga de recrutador: avisa se ela recebe candidatura pelo portal (a tela troca o botão).
+      const acceptsApplications = detailSetup && rows[0] ? await jobAcceptsPortalApplications(pool, rows[0].id) : false;
       return NextResponse.json({
         configured: true,
-        jobs: rows.map(toPortalJob),
+        jobs: rows.map((row) => (detailSetup ? { ...toPortalJob(row), accepts_portal_applications: acceptsApplications } : toPortalJob(row))),
       });
     }
 

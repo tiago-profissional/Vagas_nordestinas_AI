@@ -11,6 +11,7 @@ import {
   toPublicApplication,
 } from "../../lib/applications";
 import { findClosedJobKeys, jobRefKey } from "../../lib/closed-jobs";
+import { loadSharedInfo, withShared } from "../../lib/portal-apply";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,10 +27,11 @@ export async function GET(request: Request) {
       [user.id],
     );
     const closed = await findClosedJobKeys(rows);
+    const shared = await loadSharedInfo(rows.map((row) => Number(row.id)));
     return NextResponse.json(
       {
         success: true,
-        applications: rows.map((row) => toPublicApplication(row, closed.has(jobRefKey(row)))),
+        applications: rows.map((row) => withShared(toPublicApplication(row, closed.has(jobRefKey(row))), shared)),
       },
       { headers: { "Cache-Control": "no-store" } },
     );

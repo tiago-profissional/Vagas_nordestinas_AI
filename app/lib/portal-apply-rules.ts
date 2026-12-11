@@ -174,6 +174,12 @@ export function applyBlock(job: ApplyJobState): ApplyBlock | null {
   return null;
 }
 
+/** A vaga existe para o público? (Ativa, e a empresa Ativa quando houver). Vaga fora disso responde 404. */
+export function jobIsVisible(job: Pick<ApplyJobState, "status" | "company_id" | "company_status">): boolean {
+  if (job.status !== "Ativa") return false;
+  return job.company_id === null || job.company_id === undefined || job.company_status === "Ativa";
+}
+
 /** Só uma vaga de empresa pode ligar a opção (o texto do consentimento cita a empresa). */
 export function canEnableApplications(job: { company_id: number | null }) {
   return job.company_id !== null && job.company_id !== undefined;

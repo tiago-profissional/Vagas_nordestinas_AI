@@ -76,6 +76,7 @@ check("opção desligada não recebe", R.applyBlock({ ...base, accepts_applicati
 check("vaga pausada não recebe", R.applyBlock({ ...base, status: "Pausada" }) === "closed");
 check("vaga arquivada não recebe", R.applyBlock({ ...base, status: "Arquivada" }) === "closed");
 check("empresa inativa não recebe", R.applyBlock({ ...base, company_status: "Inativa" }) === "closed");
+check("vaga visível ao público: Ativa, e empresa Ativa quando houver", R.jobIsVisible(base) && R.jobIsVisible({ ...base, company_id: null, company_status: null }) && !R.jobIsVisible({ ...base, status: "Pausada" }) && !R.jobIsVisible({ ...base, status: "Arquivada" }) && !R.jobIsVisible({ ...base, company_status: "Inativa" }));
 check("só vaga de empresa pode ligar a opção", R.canEnableApplications({ company_id: 3 }) && !R.canEnableApplications({ company_id: null }));
 check("mensagens de bloqueio existem para todos os motivos", ["no_company", "not_accepting", "closed"].every((k) => R.APPLY_BLOCK_MESSAGES[k]));
 
