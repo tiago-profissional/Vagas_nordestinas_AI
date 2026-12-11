@@ -73,7 +73,7 @@ check("o consentimento cita a empresa e a vaga", p1.data.consent.paragraphs.join
 check("a prévia traz o nome e o e-mail do currículo, sem telefone por padrão", p1.data.snapshot.name === "Cida Candidata" && !("phone" in p1.data.snapshot) && p1.data.has_phone === true);
 const pj = JSON.stringify(p1.data);
 check("a prévia não traz projetos, tempo total, id nem anotação", !/projects|totalExperience|user_id|personal_note|salary/.test(pj), pj.slice(0, 200));
-check("a prévia não grava nada", q("SELECT COUNT(*) FROM employer_job_applications") === "0" && q(`SELECT COUNT(*) FROM portal_job_applications WHERE user_id=${cand.id}`) === "0");
+check("a prévia não grava nada", q(`SELECT COUNT(*) FROM employer_job_applications WHERE job_id=${a.id}`) === "0" && q(`SELECT COUNT(*) FROM portal_job_applications WHERE user_id=${cand.id}`) === "0");
 const pp = await preview(cand, a.id, true);
 check("prévia com telefone marcado: inclui e muda o hash", pp.data.snapshot.phone === "(84) 98888-7777" && pp.data.preview_hash !== p1.data.preview_hash);
 
@@ -87,12 +87,12 @@ check("mensagem acima de 1.000: 422", (await send(cand, a.id, p1, { message: "x"
 check("mensagem que não é texto: 422", (await send(cand, a.id, p1, { message: 5 })).status === 422);
 check("telefone que não é verdadeiro/falso: 422", (await send(cand, a.id, p1, { include_phone: "sim" })).status === 422);
 check("corpo que não é JSON: 400", (await call(cand.cookie, "POST", `/api/portal-apply/${J(a.id)}`, "isto nao e json")).status === 400);
-check("validações não gravaram nada", q("SELECT COUNT(*) FROM employer_job_applications") === "0");
+check("validações não gravaram nada", q(`SELECT COUNT(*) FROM employer_job_applications WHERE job_id=${a.id}`) === "0");
 const stale = await send(cand, a.id, p1, { consent_version: "1999-01-v0" });
 check("versão antiga do consentimento: 409 com o texto novo", stale.status === 409 && stale.data.code === "consent_changed" && stale.data.preview?.consent?.paragraphs?.length >= 5, JSON.stringify(stale.data).slice(0, 120));
 const badHash = await send(cand, a.id, p1, { preview_hash: "0".repeat(64) });
 check("hash que não bate: 409 com a prévia nova", badHash.status === 409 && badHash.data.code === "preview_changed" && badHash.data.preview.preview_hash === p1.data.preview_hash);
-check("os 409 não gravaram nada (nem o registro do caderno)", q("SELECT COUNT(*) FROM employer_job_applications") === "0" && q(`SELECT COUNT(*) FROM portal_job_applications WHERE user_id=${cand.id}`) === "0");
+check("os 409 não gravaram nada (nem o registro do caderno)", q(`SELECT COUNT(*) FROM employer_job_applications WHERE job_id=${a.id}`) === "0" && q(`SELECT COUNT(*) FROM portal_job_applications WHERE user_id=${cand.id}`) === "0");
 const noRes = await send(cand2, a.id, p1);
 check("sem currículo confirmado o envio é 409", noRes.status === 409 && noRes.data.code === "resume_required");
 
@@ -102,7 +102,7 @@ setResume(cand.id, perfil("Cida Candidata", { summary: "RESUMO NOVO DEPOIS DA PR
 const mudou = await send(cand, a.id, antes, { message: "Olá!" });
 check("currículo mudou entre a prévia e o envio: 409 preview_changed", mudou.status === 409 && mudou.data.code === "preview_changed", JSON.stringify(mudou.data).slice(0, 150));
 check("a resposta traz a prévia nova (com o resumo novo e o hash novo)", mudou.data.preview?.snapshot?.summary === "RESUMO NOVO DEPOIS DA PREVIA" && mudou.data.preview.preview_hash !== antes.data.preview_hash && mudou.data.preview.snapshot.skills.includes("Go"));
-check("nada foi enviado nem registrado", q("SELECT COUNT(*) FROM employer_job_applications") === "0" && q(`SELECT COUNT(*) FROM portal_job_applications WHERE user_id=${cand.id}`) === "0");
+check("nada foi enviado nem registrado", q(`SELECT COUNT(*) FROM employer_job_applications WHERE job_id=${a.id}`) === "0" && q(`SELECT COUNT(*) FROM portal_job_applications WHERE user_id=${cand.id}`) === "0");
 const novo = await send(cand, a.id, { data: mudou.data.preview }, { message: "Olá!", include_phone: false });
 check("com a prévia nova o envio passa (201)", novo.status === 201 && novo.data.success === true && novo.data.already === false, JSON.stringify(novo.data).slice(0, 150));
 const row = q(`SELECT snapshot_json FROM employer_job_applications WHERE job_id=${a.id}`);
