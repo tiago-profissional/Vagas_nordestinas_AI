@@ -651,3 +651,37 @@ export async function updateJobAlertApi(id, changes) {
 export async function deleteJobAlertApi(id) {
   return portalJsonRequest(`/api/job-alerts/${encodeURIComponent(String(id))}`, { method: "DELETE" }, "Não foi possível excluir o alerta.");
 }
+
+// ---- Candidatura pelo portal (consentimento + cópia enviada à empresa) ----
+
+async function portalApplyRequest(jobId, options = {}) {
+  const { method = "GET", body, query = "", signal } = options;
+  const response = await fetch(`/api/portal-apply/${encodeURIComponent(String(jobId))}${query}`, {
+    method,
+    headers: {
+      Accept: "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal,
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(data?.message || "Não foi possível concluir a candidatura pelo portal.");
+    error.status = response.status;
+    error.code = data?.code;
+    error.preview = data?.preview;
+    throw error;
+  }
+  return data;
+}
+
+/** Prévia: texto do consentimento, cópia exata do que será enviado e a impressão digital dela. */
+export const getPortalApplyPreviewApi = (jobId, { phone = false, signal } = {}) =>
+  portalApplyRequest(jobId, { query: phone ? "?phone=1" : "", signal });
+
+/** Envia a candidatura. Se o currículo mudou desde a prévia, falha com status 409 e error.preview. */
+export const submitPortalApplicationApi = (jobId, body) =>
+  portalApplyRequest(jobId, { method: "POST", body });
