@@ -98,7 +98,9 @@ Cadastre no painel de **cada** lugar que publica o site (veja o passo 5).
 
 **Para cada recurso funcionar**
 
-- `GEMINI_API_KEY`: leitura do currículo e textos com IA
+- `AI_SERVICE_URL`, `AI_SERVICE_TOKEN` (**novas**): endereço do serviço de IA em Python e o token interno
+  (igual ao `INTERNAL_TOKEN` do serviço). Sem elas o site funciona no plano B (regras e modelos prontos).
+  A `GEMINI_API_KEY` **sai daqui** e vai para o `.env` do serviço de IA (veja o passo 5).
 - `RESUME_STORAGE_DIR` (**nova**): pasta onde os currículos ficam
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`: e-mail
 
@@ -125,6 +127,16 @@ Não cadastre `TURNSTILE_SECRET_KEY`: as telas ainda não enviam o captcha e o c
 - **Na Hostinger** funciona se a variável apontar para uma pasta com caminho completo, **fora** da pasta
   do projeto e fora de `public_html`. Depois de publicar, envie um currículo de teste, publique de novo
   e confira que o arquivo ainda baixa.
+
+### Serviço de IA em Python (`ai-service`, branch `feat/ia-python`)
+
+- **Ainda não tem lugar definido para rodar.** Precisa de um servidor com Python 3.13 (Render, Railway, Fly.io
+  ou uma VPS). A Vercel e a hospedagem compartilhada da Hostinger não servem para ele.
+- No `.env` do serviço: `ENVIRONMENT=production`, `INTERNAL_TOKEN` (32+ caracteres, o mesmo do
+  `AI_SERVICE_TOKEN` do site), `GEMINI_API_KEY` e, se quiser, `GEMINI_MODEL`. Não cadastre `GEMINI_BASE_URL`
+  (é só para teste).
+- Use HTTPS no `AI_SERVICE_URL`. Confira `GET /health` antes de ligar as variáveis no site.
+- Enquanto o serviço não estiver no ar, deixe `AI_SERVICE_URL` vazia: o site funciona no plano B.
 
 ## 6. Publicar e conferir
 
