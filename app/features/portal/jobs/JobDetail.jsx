@@ -14,6 +14,7 @@ import {
   resolveJobUrl,
 } from "@/app/lib/job-url";
 import { Link, useNavigate } from "../shared/navigation/router";
+import PortalApply from "./PortalApply.jsx";
 import SaveJobButton from "./SaveJobButton.jsx";
 import ShareJobButton from "./ShareJobButton.jsx";
 import ReportJobButton from "./ReportJobButton.jsx";
@@ -203,9 +204,14 @@ function JobDetail({
 
   const applyUrl = resolveJobUrl(job);
   const isWhatsAppApplyUrl = isDirectWhatsAppUrl(applyUrl);
+  // Vaga de recrutador que recebe candidatura pelo portal: botão do portal (com consentimento).
+  const portalApply =
+    job.accepts_portal_applications === true && String(job.id).startsWith("recruiter-");
   const applyActionLabel = isWhatsAppApplyUrl
     ? "Candidatar-se via WhatsApp"
-    : "Candidatar-se";
+    : portalApply
+      ? "Candidatar-se no site da empresa"
+      : "Candidatar-se";
 
   async function handleApply(event) {
     if (submitting) {
@@ -367,6 +373,7 @@ function JobDetail({
         </div>
       </div>
 
+      {portalApply && <PortalApply job={job} />}
       {applyUrl ? (
         <a
           href={applyUrl}
@@ -385,7 +392,7 @@ function JobDetail({
           />
           <span>{submitting ? "Registrando..." : applyActionLabel}</span>
         </a>
-      ) : (
+      ) : portalApply ? null : (
         <>
           <button
             type="button"
