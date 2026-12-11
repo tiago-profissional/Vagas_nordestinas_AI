@@ -5,6 +5,7 @@
 import type { RowDataPacket } from "mysql2/promise";
 
 import type { Contract, JobFilters as CompareFilters, RankedJob, Seniority, WorkMode } from "../dashboard/compare/data/types";
+import { callAiService } from "./ai-service";
 import { getAuthPool } from "./auth";
 import { getJobAreas } from "./job-areas";
 import { buildJobsQuery, likePattern, parseJobFilters } from "./job-filters";
@@ -50,7 +51,33 @@ function toContract(value: string | null): Contract {
 const asText = (html: string | null) => (html ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 const jobText = (row: { title: string | null; company: string | null; description: string | null }) => ({ title: row.title ?? "", company: row.company ?? "", description: row.description ?? "" });
 
-export async function rankJobs(profile: ResumeProfile, params: URLSearchParams): Promise<{ jobs: RankedJob[]; areas: string[] }> {
+/** Só o que a comparação lê, dentro dos limites do serviço. Sem nome, e-mail, telefone nem foto. */
+export function toMatchProfile(profile: ResumeProfile) {
+  const cut = (value: string, max: number) => (value ?? "").slice(0, max);
+  return {
+    summary: cut(profile.summary, 6000),
+    skills: profile.skills.slice(0, 200).map((s) => cut(s, 120)),
+    languages: profile.languages.slice(0, 30).map((s) => cut(s, 120)),
+    experience: profile.experience.slice(0, 60).map((e) => ({ title: cut(e.title, 300), company: cut(e.company, 300), description: cut(e.description, 6000) })),
+    projects: profile.projects.slice(0, 40).map((p) => ({ name: cut(p.name, 300), description: cut(p.description, 6000) })),
+    education: profile.education.slice(0, 30).map((e) => ({ course: cut(e.course, 300), institution: cut(e.institution, 300) })),
+  };
+}
+
+type ServiceRank = { id: string; score: number; present: string[]; absent: string[] };
+
+/** Segunda etapa do ranking: o serviço de IA refaz a nota (termos + semelhança de texto) das melhores vagas. null = plano B. */
+async function refineWithService(profile: ResumeProfile, candidates: { id: string; title: string; description: string }[]): Promise<Map<string, ServiceRank> | null> {
+  if (!candidates.length) return null;
+  const result = await callAiService<{ jobs?: ServiceRank[] }>("/ai/match/rank", { profile: toMatchProfile(profile), jobs: candidates }, 15_000);
+  if (!result.ok || !Array.isArray(result.data.jobs)) return null;
+  const valid = result.data.jobs.every((j) => typeof j?.id === "string" && Number.isInteger(j.score) && j.score >= 0 && j.score <= 100 && Array.isArray(j.present) && Array.isArray(j.absent));
+  return valid ? new Map(result.data.jobs.map((j) => [j.id, j])) : null;
+}
+
+const SERVICE_BATCH = 60;
+
+export async function rankJobs(profile: ResumeProfile, params: URLSearchParams): Promise<{ jobs: RankedJob[]; areas: string[]; engine: "python" | "rules" }> {
   const sort: CompareFilters["sort"] = params.get("sort") === "recentes" ? "recentes" : "match";
   const filters = parseJobFilters(new URLSearchParams({
     search: params.get("q") ?? "",
@@ -111,7 +138,24 @@ export async function rankJobs(profile: ResumeProfile, params: URLSearchParams):
   });
   // A ordenação do JS é estável: empates mantêm a ordem que veio do banco.
   if (sort === "match") ranked.sort((a, b) => b.confirmed - a.confirmed || b.score - a.score || b.matched.length - a.matched.length);
-  return { jobs: ranked.slice(0, TOP).map(({ confirmed, ...rest }) => { void confirmed; return rest; }), areas };
+
+  // Duas etapas: o banco e os termos escolhem os melhores candidatos; o serviço de IA refaz a nota deles.
+  let engine: "python" | "rules" = "rules";
+  if (sort === "match") {
+    const texts = new Map(rows.map((row) => [publicJobId(row.origin === "recruiter" ? "recruiter" : "mysql", row.id), jobText(row)]));
+    const batch = ranked.slice(0, SERVICE_BATCH);
+    const refined = await refineWithService(profile, batch.map((r) => ({ id: r.job.id, title: r.job.title, description: (texts.get(r.job.id)?.description ?? "").slice(0, 6000) })));
+    if (refined) {
+      engine = "python";
+      for (const item of batch) {
+        const better = refined.get(item.job.id);
+        if (better) Object.assign(item, { score: better.score, matched: better.present, missing: better.absent });
+      }
+      batch.sort((a, b) => b.confirmed - a.confirmed || b.score - a.score || b.matched.length - a.matched.length);
+      ranked.splice(0, batch.length, ...batch);
+    }
+  }
+  return { jobs: ranked.slice(0, TOP).map(({ confirmed, ...rest }) => { void confirmed; return rest; }), areas, engine };
 }
 
 export async function findJobText(jobId: string) {
