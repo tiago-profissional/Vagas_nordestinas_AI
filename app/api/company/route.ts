@@ -10,6 +10,7 @@ import {
   updateCompany,
 } from "../../lib/company";
 import { validateCompanyInput } from "../../lib/company-rules";
+import { portalApplyReady } from "../../lib/portal-apply";
 import { consumeRateLimit, tooManyRequestsResponse } from "../../lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -21,7 +22,11 @@ const NO_STORE = { "Cache-Control": "no-store" };
 export async function GET(request: Request) {
   try {
     const user = await requireCompanyUser(request);
-    return NextResponse.json({ success: true, ...(await getCompanyView(user.id)) }, { headers: NO_STORE });
+    // portal_apply_available: a migration da candidatura pelo portal foi aplicada (a tela mostra a opção).
+    return NextResponse.json(
+      { success: true, ...(await getCompanyView(user.id)), portal_apply_available: await portalApplyReady() },
+      { headers: NO_STORE },
+    );
   } catch (error) {
     return companyErrorResponse(error);
   }

@@ -320,6 +320,9 @@ function DashboardJobs() {
                                   ) : (
                                     <span className="badge badge--avulsa">Avulsa</span>
                                   )}
+                                  {job.accepts_applications === true && (
+                                    <span className="vn-dashboard-jobs__responsible">Recebe candidaturas pelo portal</span>
+                                  )}
                                 </td>
 
                                 <td data-label="Cidade">

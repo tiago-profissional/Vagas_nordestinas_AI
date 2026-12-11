@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import {
   getJobById,
   getJobsByUser,
+  getMyCompanyApi,
   updateJobApi,
   deleteJobApi,
 } from "../services/jobs/jobsApi";
@@ -32,6 +33,8 @@ export default function EditJob() {
     description: "",
   });
 
+  const [canReceive, setCanReceive] = useState(false);
+  const [companyLabel, setCompanyLabel] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -45,9 +48,12 @@ export default function EditJob() {
         setLoading(true);
         setError("");
 
-        const [job, jobsResult] = await (id
-          ? Promise.all([getJobById(id), getJobsByUser()])
+        const [job, jobsResult, companyResult] = await (id
+          ? Promise.all([getJobById(id), getJobsByUser(), getMyCompanyApi().catch(() => null)])
           : Promise.reject(new Error("ID da vaga não encontrado.")));
+        // A opção só aparece em vaga de empresa, com a candidatura pelo portal disponível.
+        setCanReceive(Boolean(job?.company_id) && companyResult?.portal_apply_available === true);
+        setCompanyLabel(companyResult?.company?.name || "");
 
         setFormData({
           title: job?.title || "",
@@ -60,6 +66,7 @@ export default function EditJob() {
           salary_max: job?.salary_max ?? "",
           url: job?.url || "",
           description: job?.description || "",
+          accepts_applications: job?.accepts_applications === true,
         });
 
         setJobs(jobsResult.data);
@@ -279,6 +286,25 @@ export default function EditJob() {
                       placeholder="https://empresa.com/vagas/123"
                     />
                   </div>
+
+                  {canReceive && (
+                    <div className="editjob-field editjob-field--full">
+                      <label className="editjob-check">
+                        <input
+                          type="checkbox"
+                          checked={formData.accepts_applications === true}
+                          onChange={(e) =>
+                            setFormData((prev) => ({ ...prev, accepts_applications: e.target.checked }))
+                          }
+                        />
+                        <span>Receber candidaturas pelo portal</span>
+                      </label>
+                      <small>
+                        Quem se candidatar envia, com autorização, uma cópia do currículo confirmado à empresa{" "}
+                        {companyLabel}. Desligar não apaga o que já foi enviado.
+                      </small>
+                    </div>
+                  )}
 
                   <div className="editjob-field editjob-field--full">
                     <label>Descrição</label>

@@ -71,3 +71,18 @@
     flex: 1 1 120px;
   }
 }
+/* Caixa "Receber candidaturas pelo portal": alvo de toque de pelo menos 44 px */
+.editjob-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.editjob-check input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+}
