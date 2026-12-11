@@ -30,7 +30,10 @@ sql(`UPDATE portal_resumes SET confirmed_json = profile_json, confirmed_at = NOW
 
 r = await call(A.cookie, "GET", "/api/compare?q=Zcmp");
 check("confirmado: a vaga certa vem primeiro", r.status === 200 && r.data.jobs[0]?.job.id === `mysql-${good}`, r.status);
-check("nota 100 e termos encontrados", r.data.jobs[0]?.score === 100 && r.data.jobs[0].matched.length === 3);
+// Com o serviço de IA ligado a nota mistura termos e semelhança de texto (engine "python"): alta, mas não precisa ser 100.
+const python = r.data.engine === "python";
+const top = r.data.jobs[0];
+check("nota alta e termos encontrados", (python ? top?.score >= 70 && top.score <= 100 : top?.score === 100) && top.matched.length === 3, JSON.stringify(top?.score));
 check("a outra vaga fica com nota 0", r.data.jobs[1]?.score === 0);
 r = await call(A.cookie, "GET", "/api/compare?q=Zcmp&mode=presencial");
 check("filtro de modalidade", r.data.jobs.length === 1 && r.data.jobs[0].job.mode === "presencial");
@@ -63,7 +66,8 @@ for (const bad of [SQLI, XSS, "%", "_"]) {
 check("tabela users intacta", Number(sql("SELECT COUNT(*) FROM users")) >= 2);
 
 r = await call(A.cookie, "GET", `/api/compare/mysql-${good}`);
-check("evidências com trecho da vaga", r.status === 200 && r.data.score === 100 && r.data.matched_skills.some((e) => /Python/.test(e.job_excerpt)), r.status);
+check("evidências com trecho da vaga", r.status === 200 && (python ? r.data.score >= 70 && r.data.score <= 100 : r.data.score === 100) && r.data.matched_skills.some((e) => /Python/.test(e.job_excerpt)), r.status);
+check("a explicação diz de onde veio a nota", r.data.engine === (python ? "python" : "rules"), r.data.engine);
 r = await call(B.cookie, "GET", `/api/compare/mysql-${good}`);
 check("B sem currículo -> 409", r.status === 409, r.status);
 r = await call(A.cookie, "GET", "/api/compare/mysql-999999");
