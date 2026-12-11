@@ -25,6 +25,9 @@ export default function CreateJob({ onCancel }) {
 
   const [submitting, setSubmitting] = useState(false);
   const [companyName, setCompanyName] = useState("");
+  // Só quem é de uma empresa (e com a candidatura pelo portal disponível) vê a opção.
+  const [canReceive, setCanReceive] = useState(false);
+  const [acceptsApplications, setAcceptsApplications] = useState(true);
 
   // Quem é de uma empresa já começa com o nome dela no campo (continua editável: o nome
   // digitado em cada vaga é o que aparece na busca).
@@ -35,6 +38,7 @@ export default function CreateJob({ onCancel }) {
         const name = result?.company?.name || "";
         if (!active || !name) return;
         setCompanyName(name);
+        setCanReceive(result?.portal_apply_available === true);
         setForm((prev) => (prev.company ? prev : { ...prev, company: name }));
       })
       .catch(() => undefined);
@@ -126,6 +130,7 @@ export default function CreateJob({ onCancel }) {
       description: form.description.trim(),
       // Só envia o link se foi preenchido
       ...(applyUrl ? { url: applyUrl } : {}),
+      ...(canReceive ? { accepts_applications: acceptsApplications } : {}),
     };
 
     const loadingToast = toast.loading("Publicando vaga...");
@@ -324,6 +329,23 @@ export default function CreateJob({ onCancel }) {
                   placeholder="https://empresa.com/vagas/123"
                 />
               </div>
+
+              {canReceive && (
+                <div className="cj-field cj-field-full">
+                  <label className="cj-check">
+                    <input
+                      type="checkbox"
+                      checked={acceptsApplications}
+                      onChange={(e) => setAcceptsApplications(e.target.checked)}
+                    />
+                    <span>Receber candidaturas pelo portal</span>
+                  </label>
+                  <small>
+                    Quem se candidatar envia, com autorização, uma cópia do currículo confirmado à empresa{" "}
+                    {companyName}. Dá para desligar quando quiser; o link acima, se houver, continua aparecendo.
+                  </small>
+                </div>
+              )}
 
               <div className="cj-field cj-field-full">
                 <label className="cj-label">Descrição</label>
