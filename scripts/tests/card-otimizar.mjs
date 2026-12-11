@@ -38,19 +38,19 @@ if (!FAKE) {
   const save = (body) => call(A.cookie, "POST", `${base}/save`, { confirm: true, revision: 1, jobId, ...body });
   check("sem confirmar -> 422", (await call(A.cookie, "POST", `${base}/save`, { revision: 1, rules: ["add:Python"], jobId })).status === 422);
   check("revisão antiga -> 409", (await save({ revision: 0, rules: ["add:Python"] })).status === 409);
-  r = await save({ rewrites: [{ id: "experience:0", text: BAD }] });
-  check("salvar texto inventado -> 422", r.status === 422 && /Docker/.test(r.data.message), r.status);
-  check("salvar texto 30% maior -> 422", (await save({ rewrites: [{ id: "project:0", text: "Site de vagas feito em React, com muito cuidado e muita atenção." }] })).status === 422);
+  // Sem o serviço de IA ninguém confere o texto reescrito: nada passa (falha fechada).
+  r = await save({ rewrites: [{ id: "experience:0", text: GOOD }] });
+  check("reescrita sem o serviço de IA -> 503", r.status === 503, r.status);
   check("trecho desconhecido -> 422", (await save({ rewrites: [{ id: "experience:7", text: GOOD }] })).status === 422);
   check("lista inválida -> 422", (await save({ rules: "add:Python" })).status === 422);
   check("nada escolhido -> 422", (await save({})).status === 422);
   check("até aqui nada foi gravado", versions() === 1);
 
-  r = await save({ rules: ["add:Python"], rewrites: [{ id: "experience:0", text: GOOD }] });
+  r = await save({ rules: ["add:Python"] });
   check("salvar -> 201", r.status === 201 && Number(r.data.id) > 0, r.status);
   const optimized = Number(r.data.id);
   const row = sql(`SELECT status, confirmed_at IS NOT NULL, JSON_VALUE(confirmed_json,'$.experience[0].description') FROM portal_resumes WHERE id=${optimized}`).split("\t");
-  check("versão nova já nasce confirmada", row[0] === "completed" && row[1] === "1" && row[2] === GOOD, row.join("|"));
+  check("versão nova já nasce confirmada", row[0] === "completed" && row[1] === "1" && row[2] === "Fiz telas em React e consultas em Python.", row.join("|"));
   check("versão anterior intacta", sql(`SELECT JSON_VALUE(confirmed_json,'$.experience[0].description') FROM portal_resumes WHERE id=${A.resumeId}`) === "Fiz telas em React e consultas em Python.");
   r = await call(A.cookie, "GET", "/api/compare");
   check("a página de comparar usa a versão nova", r.data.resume?.skills.includes("Python"), JSON.stringify(r.data.resume?.skills));
@@ -103,6 +103,17 @@ if (!FAKE) {
   r = await call(D.cookie, "POST", `/api/resumes/${D.resumeId}/optimize`, {});
   check("10 usos da IA no dia", ai === 10, ai);
   check("o 11º fica só nas regras, sem chamar a IA", r.data.mode === "rules" && /10 vezes/.test(r.data.notice) && sent() === before, r.data.notice);
+
+  // Ao salvar, o serviço Python confere de novo o texto (o navegador pode ter sido alterado).
+  const save = (body) => call(A.cookie, "POST", `${base}/save`, { confirm: true, revision: 1, jobId, ...body });
+  r = await save({ rewrites: [{ id: "experience:0", text: BAD }] });
+  check("salvar texto inventado -> 422", r.status === 422 && /Docker/.test(r.data.message), r.status);
+  check("salvar texto 30% maior -> 422", (await save({ rewrites: [{ id: "project:0", text: "Site de vagas feito em React, com muito cuidado e muita atenção." }] })).status === 422);
+  check("nada gravado depois das recusas", versions() === 1);
+  r = await save({ rewrites: [{ id: "experience:0", text: GOOD }] });
+  check("salvar reescrita honesta -> 201", r.status === 201 && Number(r.data.id) > 0, r.status);
+  const saved = sql(`SELECT JSON_VALUE(confirmed_json,'$.experience[0].description') FROM portal_resumes WHERE id=${Number(r.data.id)}`);
+  check("versão gravada tem o texto conferido", saved === GOOD, saved);
   fake.close();
 }
 summary();
