@@ -15,6 +15,9 @@ export const EMPTY_FILTERS: JobFilters = {
 };
 
 export interface JobExplanation {
+  /** "python" = nota do serviço de IA (termos + semelhança de texto); "rules" = só termos. */
+  engine?: "python" | "rules";
+  components?: Record<string, number>;
   score: number;
   matched_skills: Evidence[];
   missing_gaps: string[];

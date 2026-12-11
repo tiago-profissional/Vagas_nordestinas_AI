@@ -152,3 +152,30 @@ export function explainMatch(profile: ResumeProfile, job: { title: string; descr
     disclaimer: comparison.disclaimer,
   };
 }
+
+export type Explanation = {
+  score: number;
+  matched_skills: Evidence[];
+  missing_gaps: string[];
+  disclaimer: string;
+  components?: Record<string, number>;
+  engine: "python" | "rules";
+};
+
+const EVIDENCE_FIELDS = ["skill", "resume_excerpt", "resume_source", "job_excerpt", "job_source"] as const;
+
+/** Resposta do serviço de IA (/ai/match/explain). Não confia nele: confere a forma. null = usa as regras. */
+export function readExplanation(value: unknown): Explanation | null {
+  const body = value as Record<string, unknown> | null;
+  if (!body || !Number.isInteger(body.score) || (body.score as number) < 0 || (body.score as number) > 100) return null;
+  if (!Array.isArray(body.matched_skills) || body.matched_skills.length > 100) return null;
+  if (!Array.isArray(body.missing_gaps) || !body.missing_gaps.every((g) => typeof g === "string") || typeof body.disclaimer !== "string") return null;
+  const matched: Evidence[] = [];
+  for (const item of body.matched_skills as Record<string, unknown>[]) {
+    if (!item || !EVIDENCE_FIELDS.every((field) => typeof item[field] === "string")) return null;
+    matched.push(Object.fromEntries(EVIDENCE_FIELDS.map((field) => [field, item[field]])) as Evidence);
+  }
+  const raw = body.components && typeof body.components === "object" ? (body.components as Record<string, unknown>) : {};
+  const components = Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === "number" && v >= 0 && v <= 1)) as Record<string, number>;
+  return { score: body.score as number, matched_skills: matched, missing_gaps: body.missing_gaps as string[], disclaimer: body.disclaimer, components, engine: "python" };
+}
