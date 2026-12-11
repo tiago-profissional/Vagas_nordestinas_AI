@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 
-import { assembleLetter, buildLetterPrompt, checkLetter, isLanguage, LETTER_DISCLAIMER, LETTER_SYSTEM, parseLetter, templateLetter } from "../../../../../lib/cover-letter";
+import { callAiService } from "../../../../../lib/ai-service";
+import { assembleLetter, buildLetterRequest, isLanguage, LETTER_DISCLAIMER, readLetterCheck, templateLetter } from "../../../../../lib/cover-letter";
 import { findJobText } from "../../../../../lib/job-match";
 import { NAME_MARKER } from "../../../../../lib/resume-guard";
-import { AI_NOTICES, aiBlockReason, generateJson, readJson } from "../../../../../lib/resume-writer";
+import { AI_NOTICES, aiBlockReason, readJson } from "../../../../../lib/resume-writer";
 import { getConfirmedVersion, noStore, parseResumeId, requireResumeUser, ResumeError, resumeErrorResponse, resumeLimit } from "../../../../../lib/resumes";
 
 export const runtime = "nodejs";
@@ -23,8 +24,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (!job) throw new ResumeError("Vaga não encontrada.", 404);
 
     const blocked = await aiBlockReason(user.id, "letter");
-    const written = blocked ? null : await generateJson(LETTER_SYSTEM, buildLetterPrompt(profile, job, language), parseLetter);
-    const checked = written ? checkLetter(written, profile, job) : null;
+    const answer = blocked ? null : await callAiService<unknown>("/ai/letter", buildLetterRequest(profile, job, language), 35_000);
+    const checked = answer?.ok ? readLetterCheck(answer.data) : null;
     const useAi = Boolean(checked?.paragraphs.length);
     const notice = useAi
       ? ""

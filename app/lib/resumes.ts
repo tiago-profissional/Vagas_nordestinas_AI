@@ -6,6 +6,7 @@ import { allowsResumeAi } from "./consents";
 import { AuthConfigurationError, getAuthPool, getSessionUser } from "./auth";
 import { UploadRejectedError, withTimeout } from "./cv-upload-guards";
 import { consumeRateLimit, tooManyRequestsResponse } from "./rate-limit";
+import { aiServiceReady } from "./ai-service";
 import { analyzeWithAi } from "./resume-ai";
 import { cleanOriginalName, readResumeFile, removeResumeFile, storeResumeFile, type ResumeKind } from "./resume-files";
 import {
@@ -215,7 +216,7 @@ async function analyze(row: ResumeRow) {
   // Consultado na hora do envio: quem retirou a autorização não é enviado.
   const allowed = await allowsResumeAi(Number(row.user_id));
   if (row.file_kind === "pdf") {
-    if (!process.env.GEMINI_API_KEY) return { error: "pdf_needs_ai" as const };
+    if (!aiServiceReady()) return { error: "pdf_needs_ai" as const };
     if (!allowed) return { error: "needs_consent" as const };
     const ai = await analyzeWithAi({ pdf: bytes }).catch(() => "failed" as const);
     if (ai === null) return { error: "pdf_needs_ai" as const };

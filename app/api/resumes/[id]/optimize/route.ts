@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 
+import { callAiService } from "../../../../lib/ai-service";
 import { findJobText } from "../../../../lib/job-match";
 import { compareWithJob } from "../../../../lib/resume-compare";
-import { buildOptimizePrompt, OPTIMIZE_DISCLAIMER, OPTIMIZE_SYSTEM, parseRewrites, reviewRewrites, sendablePassages } from "../../../../lib/resume-optimize";
+import { buildOptimizeRequest, OPTIMIZE_DISCLAIMER, readOptimizeReview, sendablePassages } from "../../../../lib/resume-optimize";
 import { scoreResume } from "../../../../lib/resume-score";
-import { AI_NOTICES, aiBlockReason, generateJson, readJson } from "../../../../lib/resume-writer";
+import { AI_NOTICES, aiBlockReason, readJson } from "../../../../lib/resume-writer";
 import { getConfirmedVersion, noStore, parseResumeId, requireResumeUser, ResumeError, resumeErrorResponse, resumeLimit } from "../../../../lib/resumes";
 
 export const runtime = "nodejs";
@@ -26,17 +27,18 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     }
 
     const list = sendablePassages(profile);
-    let review: ReturnType<typeof reviewRewrites> = { suggestions: [], discarded: [] };
+    let review: NonNullable<ReturnType<typeof readOptimizeReview>> = { suggestions: [], discarded: [] };
     let notice = "";
     let mode: "ai" | "rules" = "rules";
     if (!list.length) {
       notice = "Não há resumo, experiências ou projetos para reescrever.";
     } else {
       const blocked = await aiBlockReason(user.id, "optimize");
-      const rewrites = blocked ? null : await generateJson(OPTIMIZE_SYSTEM, buildOptimizePrompt(list, job, profile.name), parseRewrites);
-      if (rewrites) {
+      const answer = blocked ? null : await callAiService<unknown>("/ai/resume/optimize", buildOptimizeRequest(list, job, profile.name), 35_000);
+      const reviewed = answer?.ok ? readOptimizeReview(answer.data, list) : null;
+      if (reviewed) {
         mode = "ai";
-        review = reviewRewrites(list, rewrites);
+        review = reviewed;
       } else {
         notice = AI_NOTICES[blocked ?? "failed"];
       }
