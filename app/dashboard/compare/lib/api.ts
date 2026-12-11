@@ -46,7 +46,7 @@ export function fetchMatches(filters: JobFilters, signal?: AbortSignal) {
     if (value === false) params.set(key, "0"); // "não incluir" precisa ir; o padrão é incluir
     else if (typeof value === "string" && value) params.set(key, value); // filtro vazio não vai na URL
   }
-  return get<{ resume: Resume | null; jobs: RankedJob[]; areas: string[] }>(`/api/compare?${params}`, signal);
+  return get<{ resume: Resume | null; jobs: RankedJob[]; areas: string[]; engine?: "python" | "rules" }>(`/api/compare?${params}`, signal);
 }
 
 export function fetchJobExplanation(jobId: string, signal?: AbortSignal) {

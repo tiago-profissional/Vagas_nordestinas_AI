@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { MAX_QUESTION } from "@/app/lib/help-search";
 import { Link, useNavigate } from "../shared/navigation/router";
 import { useCurrentUser } from "../shared/hooks/useCurrentUser.js";
+import AiMode from "../../../components/ai/AiMode";
 import { setPendingQuestion } from "./help/pendingQuestion.js";
 import { useTermsPending } from "../legal/terms-acceptance.js";
 import "../styles/support/SupportWidget.css";
@@ -98,6 +99,7 @@ export default function SupportWidget() {
                 <p className="support-bubble support-bubble--user">{asked}</p>
                 <div className="support-bubble">
                   <p>{result.answer}</p>
+                  <p><AiMode mode={result.mode === "ai" ? "ai" : "rules"} /></p>
                   {result.sources.length > 0 && (
                     <ul className="support-sources">
                       {result.sources.map((source) => (

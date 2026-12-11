@@ -8,6 +8,7 @@ import type { Suggestion } from "../../lib/resume-compare";
 import { diffWords } from "../../lib/resume-guard";
 import type { Gap } from "../../lib/resume-score";
 import { resumeRequest, type SavedResume } from "../../store/useCVStore";
+import AiMode from "../../components/ai/AiMode";
 import AiConsent from "../shared31/AiConsent";
 import ConfirmedResume from "../shared31/ConfirmedResume";
 import JobPicker, { jobFromUrl } from "../shared31/JobPicker";
@@ -101,6 +102,7 @@ function Optimizer({ resume }: { resume: SavedResume }) {
       {result && (
         <>
           <p className="vn-note">{result.disclaimer}</p>
+          <p><AiMode mode={result.mode} /></p>
           {result.notice && <p role="status">{result.notice}</p>}
 
           {result.suggestions.map((s) => {
