@@ -54,10 +54,11 @@ try {
   check("excluir o registro funciona", del.status === 200 && del.data.shared_data_deleted === false);
   check("registrar uma candidatura comum funciona", (await call(cand2.cookie, "POST", "/api/applications", { job_id: "mysql-2", job_source: "mysql", job_title: "V2", company: "Y", location: "Z", apply_url: null })).status === 201);
 
+  const antes = Number(q("SELECT COUNT(*) FROM employer_jobs WHERE title='ZS vaga'"));
   const mk1 = await mkJob({});
   check("criar vaga sem a opção funciona e a vaga vem 'sem receber'", mk1.status === 201 && mk1.data.job.accepts_applications === false, JSON.stringify(mk1.data).slice(0, 100));
   const mk2 = await mkJob({ accepts_applications: true });
-  check("criar vaga ligando a opção: 503 e nada é criado", mk2.status === 503 && q("SELECT COUNT(*) FROM employer_jobs WHERE title='ZS vaga'") === "2", String(mk2.status));
+  check("criar vaga ligando a opção: 503 e nada é criado", mk2.status === 503 && Number(q("SELECT COUNT(*) FROM employer_jobs WHERE title='ZS vaga'")) === antes + 1, String(mk2.status));
   const id1 = String(mk1.data.job.id);
   check("editar a vaga funciona; ligar a opção responde 503; desligar passa", (await call(owner.cookie, "PUT", `/api/my-jobs/${id1}`, { title: "ZS vaga editada" })).status === 200 && (await call(owner.cookie, "PUT", `/api/my-jobs/${id1}`, { accepts_applications: true })).status === 503 && (await call(owner.cookie, "PUT", `/api/my-jobs/${id1}`, { accepts_applications: false })).status === 200);
   check("o painel lista as vagas normalmente", (await call(owner.cookie, "GET", "/api/my-jobs")).status === 200);
