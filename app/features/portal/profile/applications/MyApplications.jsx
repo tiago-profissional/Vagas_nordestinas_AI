@@ -16,6 +16,7 @@ import {
   patchApplicationApi,
 } from "../../services/jobs/jobsApi.js";
 import "../../styles/admin/dashboardJobs.css";
+import "../../styles/jobs/portalApply.css";
 import AdzunaBadge from "@/app/components/AdzunaBadge";
 import { isFromAdzuna } from "@/app/lib/adzuna";
 
@@ -28,6 +29,11 @@ const SORTS = {
 function time(value) {
   const t = new Date(value).getTime();
   return Number.isNaN(t) ? 0 : t;
+}
+
+/** A empresa ainda tem uma cópia dos dados enviados por este registro? */
+function hasLiveSharedData(application) {
+  return Boolean(application?.shared) && !application.shared.withdrawn_at;
 }
 
 function formatDate(value) {
@@ -136,7 +142,7 @@ export default function MinhasCandidaturas() {
           ? { ...current, events: data.events || current.events, note: data.application.personal_note || "" }
           : current,
       );
-      toast.success(successMessage);
+      toast.success(data.shared_data_erased ? "Candidatura retirada. Os dados enviados à empresa foram apagados." : successMessage);
     } catch (actionError) {
       toast.error(actionError.message || "Não foi possível atualizar a candidatura.");
     } finally {
@@ -146,21 +152,27 @@ export default function MinhasCandidaturas() {
 
   function changeStatus(application, status) {
     if (!status) return;
-    if (status === "withdrawn" && !window.confirm("Retirar esta candidatura? Essa mudança não pode ser desfeita.")) {
-      return;
+    if (status === "withdrawn") {
+      const message = hasLiveSharedData(application)
+        ? "Retirar esta candidatura? Os dados que você enviou à empresa serão apagados e ela perde o acesso na hora. Essa mudança não pode ser desfeita."
+        : "Retirar esta candidatura? Essa mudança não pode ser desfeita.";
+      if (!window.confirm(message)) return;
     }
     applyChange(application, { status }, `Status atualizado para ${applicationStatusLabel(status)}.`);
   }
 
   async function removeApplication(application) {
     if (pendingId !== null) return;
-    if (!window.confirm("Excluir este registro e o histórico dele?")) return;
+    const message = hasLiveSharedData(application)
+      ? "Excluir este registro e o histórico dele? Isso também APAGA os dados que você enviou à empresa, e ela perde o acesso na hora. Depois, se quiser, você pode se candidatar de novo, com uma nova autorização."
+      : "Excluir este registro e o histórico dele?";
+    if (!window.confirm(message)) return;
     setPendingId(application.id);
     try {
-      await deleteApplicationApi(application.id);
+      const result = await deleteApplicationApi(application.id);
       setApplications((current) => current.filter((item) => item.id !== application.id));
       setDetail((current) => (current?.id === application.id ? null : current));
-      toast.success("Registro excluído.");
+      toast.success(result?.shared_data_deleted ? "Registro excluído. Os dados enviados à empresa foram apagados." : "Registro excluído.");
     } catch (actionError) {
       toast.error(actionError.message || "Não foi possível excluir o registro.");
     } finally {
@@ -276,6 +288,13 @@ export default function MinhasCandidaturas() {
                                 {" "}desde {formatDate(application.created_at)}
                               </p>
                               {isFromAdzuna(null, application.apply_url) && <AdzunaBadge />}
+                              {application.shared && (
+                                <p className="vn-app-card__shared">
+                                  {application.shared.withdrawn_at
+                                    ? `Os dados enviados à empresa foram apagados em ${formatDate(application.shared.withdrawn_at)}.`
+                                    : `Enviada à empresa pelo portal em ${formatDate(application.shared.shared_at)}. Ela tem uma cópia dos dados que você autorizou; retirar a candidatura ou excluir o registro apaga essa cópia.`}
+                                </p>
+                              )}
                             </div>
                             <StatusBadge status={application.status} />
                           </div>

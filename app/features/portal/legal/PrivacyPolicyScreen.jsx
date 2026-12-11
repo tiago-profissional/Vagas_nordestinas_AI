@@ -28,7 +28,7 @@ export default function PrivacyPolicyScreen() {
         <div className="terms-container">
           <div className="terms-update">
             <strong>Última atualização:</strong>{" "}
-            8 de dezembro de 2026.
+            10 de dezembro de 2026.
           </div>
 
           <section className="terms-card">
@@ -641,7 +641,82 @@ export default function PrivacyPolicyScreen() {
           </section>
 
           <section className="terms-card">
-            <h2>23. Revogação de consentimentos</h2>
+            <h2>23. Candidatura pelo portal</h2>
+
+            <p>
+              Em vagas de empresas que ativarem a opção, você pode se
+              candidatar dentro do portal. Isso é diferente de
+              registrar em Minhas Candidaturas uma candidatura feita
+              em outro site: nesse caso, nada é enviado a ninguém.
+            </p>
+
+            <p>
+              <strong>Quem recebe:</strong> os membros da empresa
+              responsável pela vaga que gerenciam as vagas dela, só
+              para avaliar a sua candidatura àquela vaga.
+            </p>
+
+            <p>
+              <strong>O que é enviado:</strong> uma cópia dos dados
+              mostrados na prévia, tirados do seu currículo confirmado
+              no momento do envio (nome, e-mail, localização, resumo,
+              habilidades, idiomas, experiência e formação; o telefone
+              só se você marcar) e a mensagem opcional que você
+              escrever. A cópia gravada é exatamente a prévia que você
+              viu: se o seu currículo mudar entre a prévia e o envio,
+              mostramos a prévia nova e pedimos que você confira de
+              novo. Depois do envio, mudanças no seu currículo não
+              alteram a cópia que a empresa recebeu.
+            </p>
+
+            <p>
+              <strong>O que nunca é enviado:</strong> o arquivo do
+              currículo, suas anotações privadas, suas outras
+              candidaturas, vagas salvas, histórico de vagas vistas,
+              pretensão salarial, resultados de análises por IA e foto.
+            </p>
+
+            <p>
+              <strong>Consentimento:</strong> o envio só acontece com
+              a sua autorização, dada a cada candidatura, em uma caixa
+              própria e separada dos Termos de Uso. Registramos a
+              versão do texto exibido, o texto exato (por meio de uma
+              impressão digital dele) e a data da autorização. A base
+              legal é o seu consentimento (LGPD, art. 7º, I).
+            </p>
+
+            <p>
+              <strong>Retirar a autorização:</strong> em Minhas
+              Candidaturas, “Retirar candidatura” ou “Excluir
+              registro” apagam do portal a cópia e a mensagem, e a
+              empresa perde o acesso na hora. Guardamos só o registro
+              de que houve a autorização e a retirada (datas e versão
+              do texto), sem os seus dados. Se você excluir o
+              registro, poderá se candidatar de novo à mesma vaga,
+              com uma nova autorização.
+            </p>
+
+            <p>
+              <strong>Quando os dados são apagados:</strong> quando
+              você retira a candidatura ou exclui o registro, quando
+              exclui a sua conta, ou quando a vaga ou a empresa são
+              excluídas. Fora esses casos, a cópia fica guardada
+              enquanto a vaga existir. Ainda não há um prazo
+              automático de exclusão para vagas encerradas.
+            </p>
+
+            <p>
+              <strong>Depois de recebidos:</strong> a empresa trata os
+              dados que recebeu para o processo seletivo, sob a
+              responsabilidade dela. O que a empresa tenha copiado ou
+              anotado por conta própria fora do portal não está sob o
+              nosso controle; para isso, fale diretamente com a
+              empresa.
+            </p>
+          </section>
+
+          <section className="terms-card">
+            <h2>24. Revogação de consentimentos</h2>
 
             <p>
               Consentimentos específicos, como recomendações,
@@ -656,7 +731,7 @@ export default function PrivacyPolicyScreen() {
           </section>
 
           <section className="terms-card">
-            <h2>24. Crianças e adolescentes</h2>
+            <h2>25. Crianças e adolescentes</h2>
 
             <p>
               A plataforma não foi planejada especificamente para
@@ -672,7 +747,7 @@ export default function PrivacyPolicyScreen() {
           </section>
 
           <section className="terms-card">
-            <h2>25. Alterações desta Política</h2>
+            <h2>26. Alterações desta Política</h2>
 
             <p>
               Esta Política poderá ser atualizada quando houver
@@ -687,7 +762,7 @@ export default function PrivacyPolicyScreen() {
           </section>
 
           <section className="terms-card">
-            <h2>26. Contato sobre privacidade</h2>
+            <h2>27. Contato sobre privacidade</h2>
 
             <p>
               Para dúvidas, solicitações ou questões relacionadas

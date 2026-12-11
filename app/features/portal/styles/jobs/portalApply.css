@@ -227,3 +227,13 @@
     flex: 1 1 100%;
   }
 }
+
+/* Aviso em Minhas Candidaturas: a empresa tem (ou já não tem) uma cópia dos dados. */
+.vn-app-card__shared {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  background: var(--cor-fundo, #fff5ea);
+  border: 1px solid var(--cor-borda);
+  border-radius: 10px;
+}
