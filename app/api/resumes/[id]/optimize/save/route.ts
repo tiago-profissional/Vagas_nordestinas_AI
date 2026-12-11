@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { findJobText } from "../../../../../lib/job-match";
 import { applySuggestions } from "../../../../../lib/resume-compare";
-import { checkRewrite } from "../../../../../lib/resume-guard";
+import { callAiService } from "../../../../../lib/ai-service";
 import { applyRewrites, parseRewrites, passages } from "../../../../../lib/resume-optimize";
 import { diffProfiles, normalizeProfile } from "../../../../../lib/resume-profile";
 import { readJson } from "../../../../../lib/resume-writer";
@@ -29,13 +29,29 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       throw new ResumeError("Lista de sugestões inválida.", 422);
     }
 
-    // As travas valem de novo na gravação: o navegador não é de confiança.
+    // As travas valem de novo na gravação: o navegador não é de confiança. Quem confere é o serviço de IA
+    // (as mesmas travas da sugestão). Se ele estiver fora do ar, não grava: nada passa sem conferência.
     const originals = passages(profile);
     for (const { id, text } of rewrites) {
-      const passage = originals.find((p) => p.id === id);
-      if (!passage || !text) throw new ResumeError("Sugestão desconhecida.", 422);
-      const reasons = checkRewrite(passage.before, text, passage.source);
-      if (reasons.length) throw new ResumeError(`${passage.label} não pode ser salvo: ${reasons.join(", ")}.`, 422);
+      if (!originals.some((p) => p.id === id) || !text) throw new ResumeError("Sugestão desconhecida.", 422);
+    }
+    if (rewrites.length) {
+      const verdict = await callAiService<{ results?: { id?: unknown; reasons?: unknown }[] }>(
+        "/ai/resume/validate",
+        { passages: originals.map(({ id, label, before, source }) => ({ id, label: label.slice(0, 200), before: before.slice(0, 6000), source: source.slice(0, 60_000) })), rewrites },
+        10_000,
+      );
+      const results = verdict.ok ? verdict.data.results : null;
+      if (!Array.isArray(results) || results.length !== rewrites.length) {
+        throw new ResumeError("Não foi possível conferir as sugestões agora. Tente de novo em instantes.", 503);
+      }
+      for (const result of results) {
+        const reasons = Array.isArray(result.reasons) ? result.reasons : ["resposta inválida"];
+        if (reasons.length) {
+          const label = originals.find((p) => p.id === result.id)?.label ?? "Sugestão";
+          throw new ResumeError(`${label} não pode ser salvo: ${reasons.join(", ")}.`, 422);
+        }
+      }
     }
 
     let next = profile;
