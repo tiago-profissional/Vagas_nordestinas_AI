@@ -63,7 +63,23 @@ busca, do detalhe, do link e das recomendações (condição única `publicRecru
 em `app/lib/company-rules.ts`), sem mudar o status de cada vaga. Ao excluir a conta: o
 membro sai e as vagas dele ficam com o dono; o dono, havendo outros membros, passa o
 posto ao mais antigo; o dono sozinho apaga a empresa e as vagas de verdade. O domínio é
-informado pelo dono, não é verificado e não é único. Antes de usar em outro ambiente, aplique
+informado pelo dono, não é verificado e não é único.
+
+Candidatura pelo portal (migration `2026-12-12-portal-applications.sql`; **não publicar antes da
+tela do recrutador**, veja `docs/publicar.md`): em vaga de recrutador **de empresa** com a opção
+"Receber candidaturas pelo portal" ligada (`employer_jobs.accepts_applications`, padrão desligado), o
+candidato abre a prévia (`GET /api/portal-apply/recruiter-N`), confere os dados tirados do currículo
+confirmado, autoriza e envia (`POST`, 10 por hora). O que a empresa recebe é uma cópia, gravada em
+`employer_job_applications`, igual à prévia que o candidato viu: se o currículo ou a vaga mudou no meio,
+o servidor responde 409 com a prévia nova e nada é enviado. A tabela de envios não tem `user_id` nem
+anotação privada; as anotações, a linha do tempo e o status do candidato ficam em
+`portal_job_applications`, que nada do lado do recrutador lê (travado por
+`scripts/tests/unit-candidatura-separacao.mjs`). Retirar a candidatura ou excluir o registro apaga a
+cópia e a mensagem; excluir a conta, a vaga ou a empresa também. Depois de excluir o registro dá para se
+candidatar de novo, com consentimento novo; depois de só retirar, não. Vaga pausada, arquivada ou de
+empresa inativa não recebe candidaturas novas, mas as já enviadas ficam com a empresa. O texto do
+consentimento tem versão (`APPLY_CONSENT_VERSION`) e o que fica gravado é a versão, a data e o hash do
+texto exato exibido. Sem a migration, as rotas respondem 503 e o resto do site segue como antes. Antes de usar em outro ambiente, aplique
 `database/migrations/2026-12-01-create-employer-jobs.sql`; a tabela
 `employer_jobs` mantém as vagas de recrutadores separadas das tabelas `jobs` e
 `github_jobs` usadas pelas listagens. O comparador continua usando o serviço

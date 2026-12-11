@@ -53,7 +53,30 @@ um de cada vez, nesta ordem:
 | 10 | `2026-12-10-employer-job-status-log.sql` | registro das mudanças de status (pausar e arquivar) das vagas de recrutador |
 | 11 | `2026-12-11-companies.sql` | empresas, membros e histórico da empresa, mais a coluna `company_id` nas vagas de recrutador (as vagas que já existem continuam avulsas) |
 
-Faça backup do banco antes do 10 e do 11. Sem o 11, o site funciona como antes e as rotas
+| 12 | `2026-12-12-portal-applications.sql` | candidatura pelo portal: tabela `employer_job_applications` e a coluna `employer_jobs.accepts_applications` (**NÃO aplicar ainda: veja o aviso abaixo**) |
+
+> **Não publique a candidatura pelo portal antes da tela do recrutador.** Esse recurso guarda
+> o que o candidato envia, mas a tela para a empresa ver os candidatos é o item seguinte. Sem
+> ela, o candidato envia a candidatura e ninguém vê. Na prática:
+> - **Não aplique a migration 12 em produção** até a tela do recrutador estar pronta e publicada
+>   junto. A caixa "Receber candidaturas pelo portal" nas telas de vaga aparece assim que a
+>   migration existe.
+> - Sem a migration 12, o site funciona como antes: o botão da vaga é o de sempre e as rotas
+>   `/api/portal-apply/*` respondem 503 (testado).
+> - Se a migration 12 for aplicada por engano, desligue a opção nas vagas que a ligaram (ou rode
+>   o desfazer do cabeçalho do arquivo, que apaga as candidaturas já enviadas).
+>
+> **Decisão pendente: prazo de retenção.** Hoje a cópia enviada fica guardada enquanto a vaga
+> existir; só some quando o candidato retira a candidatura ou exclui o registro ou a conta, ou
+> quando a vaga ou a empresa são excluídas. Não há limpeza automática de vagas arquivadas. O
+> texto do consentimento e a política dizem isso com clareza. Falta decidir se haverá um prazo
+> (por exemplo, apagar 12 meses depois de arquivar a vaga) e, se houver, mudar o texto e subir a
+> versão do consentimento (`APPLY_CONSENT_VERSION` em `app/lib/portal-apply-rules.ts`).
+>
+> Também revise, antes de publicar, o texto do consentimento (mesmo arquivo) e a seção 23 da
+> política de privacidade.
+
+Faça backup do banco antes do 10, do 11 e do 12. Sem o 11, o site funciona como antes e as rotas
 `/api/company*` respondem 503. Para desfazer o 11, veja o cabeçalho do próprio arquivo.
 
 Todos podem rodar duas vezes: testado em MariaDB 10.4 local, com o banco idêntico depois da segunda vez.
