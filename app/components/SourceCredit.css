@@ -1,0 +1,38 @@
+.source-credit {
+  display: inline-block;
+  width: fit-content;
+  color: var(--cor-link);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.source-credit:hover {
+  color: var(--cor-primaria);
+}
+
+.source-credit:focus-visible {
+  outline: 2px solid var(--cor-primaria);
+  outline-offset: 2px;
+}
+
+/* Na lista, o cartão já é um link: o crédito é irmão dele (link dentro de link é
+   inválido), mas desenhado dentro da moldura, num espaço reservado embaixo. */
+.job-item {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.job-item:has(> .source-credit) > .job {
+  padding-bottom: 40px;
+}
+
+.job-item > .source-credit {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+}

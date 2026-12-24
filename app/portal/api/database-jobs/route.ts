@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createPool, type Pool, type PoolOptions, type RowDataPacket } from "mysql2/promise";
 
+import { requiresCredit } from "../../../lib/source-credit";
+
 type ScraperJobRow = RowDataPacket & {
   id: number;
   title: string | null;
@@ -88,6 +90,8 @@ function toPortalJob(row: ScraperJobRow) {
     apply_url: url,
     source: row.source || "Job scraper",
     externalSource: true,
+    // Fonte que exige crédito: a tela liga o nome dela à página original.
+    ...(requiresCredit(row.source) ? { source_url: row.source_url } : {}),
   };
 }
 
@@ -99,8 +103,16 @@ function getJobSelect() {
 }
 
 function getJobCardSelect() {
-  return `SELECT id, title, company, work_mode, employment_type, city, state
+  return `SELECT id, title, company, work_mode, employment_type, city, state,
+                 source, source_url, apply_url
           FROM jobs`;
+}
+
+// A lista só leva a fonte e os links das vagas que exigem crédito; as outras
+// seguem como antes, porque a candidatura usa o valor de `source`.
+function toPortalCard(row: ScraperJobRow) {
+  if (requiresCredit(row.source)) return toPortalJob(row);
+  return toPortalJob({ ...row, source: undefined, source_url: undefined, apply_url: undefined });
 }
 
 export async function GET(request: Request) {
@@ -192,7 +204,7 @@ export async function GET(request: Request) {
 
       return NextResponse.json({
         configured: true,
-        jobs: rows.map(toPortalJob),
+        jobs: rows.map(toPortalCard),
         page: requestedPage,
         pageSize: JOBS_PAGE_SIZE,
         totalCount,

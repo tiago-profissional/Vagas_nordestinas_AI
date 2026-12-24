@@ -1,5 +1,6 @@
 "use client";
 
+import SourceCredit from "@/app/components/SourceCredit";
 import type { RankedJob } from "../data/types";
 import {
   CONTRACT_LABEL,
@@ -38,6 +39,7 @@ export function RecommendedJobs({ ranked, onSelect }: Props) {
               <article className={`${cardClass} cmp-job`}>
                 <h3 className="font-bold">{job.title}</h3>
                 <p className="cmp-job__company">{job.company}</p>
+                <SourceCredit url={job.url} />
 
                 <div className="cmp-job__score">
                   <div className="cmp-job__score-row">

@@ -7,6 +7,8 @@ import {
   deleteApplicationApi,
   updateApplicationStatusApi,
 } from "../services/jobs/jobsApi.js";
+import SourceCredit from "@/app/components/SourceCredit";
+import { requiresCredit, sourceLabel } from "@/app/lib/source-credit";
 import { sanitizeJobDescription } from "@/app/lib/job-description";
 import {
   isDirectWhatsAppUrl,
@@ -281,7 +283,8 @@ function JobDetail({
             <div className="jd-company-info">
               <span className="jd-company-name">{company}</span>
               {job.seniority && <span className="jd-rating">{job.seniority}</span>}
-              {job.source && <span className="jd-reviews">Fonte: {job.source}</span>}
+              {job.source && !requiresCredit(job.source) && <span className="jd-reviews">Fonte: {sourceLabel(job.source)}</span>}
+              <SourceCredit source={job.source} sourceUrl={job.source_url} url={job.url} />
             </div>
           </div>
         </div>

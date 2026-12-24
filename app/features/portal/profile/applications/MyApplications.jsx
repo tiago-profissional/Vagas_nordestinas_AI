@@ -7,6 +7,7 @@ import {
   fetchMyApplicationsApi,
   updateApplicationStatusApi,
 } from "../../services/jobs/jobsApi.js";
+import SourceCredit from "@/app/components/SourceCredit";
 import "../../styles/admin/dashboardJobs.css";
 
 export default function MinhasCandidaturas() {
@@ -154,7 +155,10 @@ export default function MinhasCandidaturas() {
                               <strong>{application.title}</strong>
                             )}
                           </td>
-                          <td>{application.company}</td>
+                          <td>
+                            {application.company}
+                            <div><SourceCredit url={application.apply_url} /></div>
+                          </td>
                           <td>{application.location || "Não informada"}</td>
                           <td>{formatDate(application.created_at)}</td>
                           <td>
